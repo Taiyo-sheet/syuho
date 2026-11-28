@@ -781,7 +781,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     <div class="datarow">
       <button onclick="loadSample()">サンプルを入れる</button>
     </div>
-    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-11-28d（スマホのPDFを「プリント→PDF保存」方式に変更：文字くっきり・崩れなし）</div>
+    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-11-28e（スマホ：PDFボタンでプリントが開くよう修正／プリント→PDF保存方式）</div>
   </div>
 
   <!-- EDITOR -->
@@ -1705,11 +1705,12 @@ function sharePDF(){
     //  スマホ自身の「プリント → PDFで保存／共有」を使う（文字がくっきり・ページ崩れが原理的に起きない）。
     //  印刷用レイアウト(@media print)により、シート(#preview内の#sheet)だけがA4できれいに出力される。
     //  iPhoneは印刷プレビューの共有ボタンから、そのままLINE WORKS等へ送るか「ファイルに保存」できる。
-    if(cur)renderSheet(cur);          // プレビューのシートを今の内容に更新
-    go("preview");                    // 印刷対象(#preview)を表示
-    requestAnimationFrame(()=>requestAnimationFrame(()=>{   // レイアウト確定後に印刷を開く
-      try{window.print();}catch(e){alert("印刷を開けませんでした。お手数ですが、もう一度お試しください。");}
-    }));
+    // 重要：iPhoneのSafariは window.print() を「タップしたその場（ユーザー操作の中）」で
+    //  呼ばないと無効化される。遅らせる（requestAnimationFrame/setTimeout）と何も起きないため、
+    //  同期的にそのまま呼ぶ。印刷対象(#sheet)は確認画面で既に描画済み。
+    if(cur)renderSheet(cur);          // プレビューのシートを今の内容に更新（同期）
+    go("preview");                    // 印刷対象(#preview)を表示（同期）
+    try{window.print();}catch(e){alert("印刷を開けませんでした。お手数ですが、もう一度お試しください。");}
   }else{savePDFdesktop();}        // パソコン：日本語ファイル名で保存（対応ブラウザは保存ダイアログ、非対応は英字名でダウンロード）
 }
 // スマホ：新しいタブを開かず、同じタブでPDFを表示する（裏回りによる生成停止を避ける）。PDF画面の共有ボタンからLINE WORKSへ送れる。
