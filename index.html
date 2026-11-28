@@ -1748,7 +1748,10 @@ async function buildReportPDFBlob(){
     const cssW=794,cssH=Math.max(1,Math.ceil(target.getBoundingClientRect().height));
     // ページ割りはhtml2canvasの前に計測する（html2canvasは描画時に元DOMを一時的に変化させるため、後で測ると0になることがある）
     const plan=planPages(target);
-    const MAX_AREA=16*1000*1000,MAX_DIM=8192;
+    // iOS/iPhoneのSafariはcanvasの「1辺」が約4096pxを超えると真っ白・崩れになる（面積だけでなく辺の上限がある）。
+    // シート全体を1枚のcanvasに描いてから各ページへ切り出すため、ページ数が増えて縦が長くなると、
+    // 以前のMAX_DIM=8192では2ページ以上で縦が4096を超えてiPhoneでPDFの中身が崩れていた。4096に抑えて必ず描けるようにする。
+    const MAX_AREA=16*1000*1000,MAX_DIM=4096;
     let sc=Math.min(2,Math.sqrt(MAX_AREA/(cssW*cssH)),MAX_DIM/cssW,MAX_DIM/cssH);
     if(!isFinite(sc)||sc<=0)sc=1;
     const canvas=await html2canvas(target,{scale:sc,backgroundColor:"#ffffff",useCORS:true,width:cssW,height:cssH,windowWidth:cssW,windowHeight:cssH,x:0,y:0,scrollX:0,scrollY:0});
