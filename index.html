@@ -781,7 +781,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     <div class="datarow">
       <button onclick="loadSample()">サンプルを入れる</button>
     </div>
-    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-11-28b（計画推進部：下書きに名前を付けて複数保存できるように）</div>
+    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-11-28c（スマホPDFの重複・崩れを修正：1枚にまとめて描く方式に変更）</div>
   </div>
 
   <!-- EDITOR -->
@@ -1341,48 +1341,6 @@ function composePages(canvas,scale,plan){
   });
   return out;
 }
-// iOS対策：シート全体を高さ方向で複数バンドに分割して描画し、各canvasをiOSの辺上限より十分小さく保つ。
-// html2canvasの{x,y,width,height}でその帯だけを切り出して描くため、縦につないだものは1枚描画と画素単位で一致する。
-async function renderSheetBands(target,cssW,cssH,sc){
-  const MAX_BAND_PX=3500;                                   // 1バンドのcanvas高さ上限（iOSの辺上限4096より十分小さく）
-  const bandCss=Math.max(1,Math.floor(MAX_BAND_PX/sc));
-  const bands=[];
-  for(let y0=0;y0<cssH;y0+=bandCss){
-    const h=Math.min(bandCss,cssH-y0);
-    const canvas=await html2canvas(target,{scale:sc,backgroundColor:"#ffffff",useCORS:true,width:cssW,height:h,windowWidth:cssW,windowHeight:cssH,x:0,y:y0,scrollX:0,scrollY:0});
-    bands.push({y0,h,canvas});
-  }
-  return bands;
-}
-// バンド群から、元画像のcss矩形[sxCss,tCss〜bCss（幅swCss）]を、destの[dxCss,dyCss]へ複写（scale倍）。境界をまたぐときは分割して複写。
-function drawFromBands(ctx,bands,scale,sxCss,swCss,tCss,bCss,dxCss,dyCss){
-  const sx=Math.round(sxCss*scale),sw=Math.max(1,Math.round(swCss*scale)),dx=Math.round(dxCss*scale);
-  for(let i=0;i<bands.length;i++){
-    const band=bands[i],y0=band.y0,y1=band.y0+band.h;
-    const t=Math.max(tCss,y0),b=Math.min(bCss,y1);
-    if(b<=t)continue;
-    const sy=Math.round((t-y0)*scale),sh=Math.max(1,Math.round((b-t)*scale)),dy=Math.round((dyCss+(t-tCss))*scale);
-    try{ctx.drawImage(band.canvas,sx,sy,sw,sh,dx,dy,sw,sh);}catch(e){}
-  }
-}
-// composePagesのバンド対応版：1枚の巨大canvasの代わりにバンド群を元にして、各ページの実画像を合成する。
-function composePagesBanded(bands,scale,plan){
-  const cw=Math.round(plan.W*scale),pcH=Math.max(1,Math.round(plan.pageH*scale)),lw=Math.max(1,Math.round(scale)),mid=Math.round(plan.midX*scale);
-  const out=[];
-  plan.pages.forEach(ops=>{
-    const c2=document.createElement("canvas");c2.width=cw;c2.height=pcH;
-    const ctx=c2.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,cw,pcH);
-    let colTop=Infinity,colBot=0;
-    ops.forEach(o=>{
-      const dxCss=(o.dx==null?o.sx:o.dx),dyCss=(o.dy||0);
-      drawFromBands(ctx,bands,scale,o.sx,o.sw,o.t,o.b,dxCss,dyCss);
-      if(o.col){const dyp=Math.round(dyCss*scale),shp=Math.max(1,Math.round((o.b-o.t)*scale));colTop=Math.min(colTop,dyp);colBot=Math.max(colBot,dyp+shp);}
-    });
-    if(plan.cols===2&&colBot>colTop){ctx.fillStyle="#C2C9D3";ctx.fillRect(mid-Math.floor(lw/2),colTop,lw,colBot-colTop);}
-    out.push(c2);
-  });
-  return out;
-}
 function nextStep(){
   collect();
   const seq=STEPS[curMode];
@@ -1797,16 +1755,18 @@ async function buildReportPDFBlob(){
     // ページ割りはhtml2canvasの前に計測する（html2canvasは描画時に元DOMを一時的に変化させるため、後で測ると0になることがある）
     const plan=planPages(target);
     // iOS/iPhoneのSafariはcanvasの「1辺」が約4096pxを超えると、真っ白・崩れ・内容の重複（同じ所が何度も描かれる）になる。
-    // 以前はシート全体を1枚の巨大canvasに描いてから各ページへ切り出していたため、ページ数が増えて縦が長くなると
-    // 辺の上限を超えてiPhoneでPDFの中身が崩れていた。対策として、高さ方向を複数の「バンド（帯）」に分けて描画し
-    // （各バンドは小さなcanvas）、それらを各ページへ合成する。これでページ数に関係なく各canvasが上限内に収まる。
-    const MAX_AREA=16*1000*1000,MAX_DIM=4096;
-    let sc=Math.min(2,Math.sqrt(MAX_AREA/(cssW*cssH)),MAX_DIM/cssW);   // 高さはバンド分割で扱うため /cssH の辺上限は不要（画質を保てる）
+    // 以前バンド（帯）分割も試したが、html2canvasの「指定位置から切り出す(x,y)」機能がiOSでは効かず
+    // かえって内容が重複して崩れた。そこでシート全体を1枚のcanvasに描く確実な方式に戻し、
+    // 縦が長い（ページ数が多い）ときは倍率を自動で下げて、1辺が必ずiOSの上限内に収まるようにする
+    // （長い帳票は少し解像度が下がるが、崩れずに必ず描ける）。
+    const MAX_AREA=16*1000*1000,MAX_DIM=4000;   // iOSの辺上限(約4096)より少し小さめにして確実に収める
+    let sc=Math.min(2,Math.sqrt(MAX_AREA/(cssW*cssH)),MAX_DIM/cssW,MAX_DIM/cssH);
     if(!isFinite(sc)||sc<=0)sc=1;
-    const bands=await renderSheetBands(target,cssW,cssH,sc);
+    const canvas=await html2canvas(target,{scale:sc,backgroundColor:"#ffffff",useCORS:true,width:cssW,height:cssH,windowWidth:cssW,windowHeight:cssH,x:0,y:0,scrollX:0,scrollY:0});
     const {jsPDF}=window.jspdf;const pdf=new jsPDF("p","mm","a4");
     const pw=210,ph=297;
-    const pageCanvases=composePagesBanded(bands,sc,plan);
+    const scale=canvas.width/cssW;
+    const pageCanvases=composePages(canvas,scale,plan);
     for(let pi=0;pi<pageCanvases.length;pi++){
       const pc=pageCanvases[pi];
       const img=pc.toDataURL("image/jpeg",0.92);
