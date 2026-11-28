@@ -781,7 +781,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     <div class="datarow">
       <button onclick="loadSample()">サンプルを入れる</button>
     </div>
-    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-11-28a（スマホPDFの崩れ・重複対策：canvasを分割して描画）</div>
+    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-11-28b（計画推進部：下書きに名前を付けて複数保存できるように）</div>
   </div>
 
   <!-- EDITOR -->
@@ -883,6 +883,11 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         <div class="grp">
           <div class="gh">記入者</div>
           <input id="tsName" placeholder="お名前（次回も自動で入ります）" oninput="cur.tsName=this.value;scheduleSave()">
+        </div>
+        <div class="grp">
+          <div class="gh">下書きの名前（複数の下書きを分けて保存できます）</div>
+          <input id="tsDraftName" placeholder="例：11月4週、提出用（空欄のままでもOK）" oninput="scheduleSave()">
+          <div class="hint">名前を変えると別の下書きとして保存され、ホームに分かれて並びます。空欄のときは通常の1件として保存されます。</div>
         </div>
         <div class="grp">
           <div class="gh">今週の予定（日別）<span class="carrytag" id="tsReflectTag" style="display:none">先週の「来週の予定」を反映</span></div>
@@ -1397,6 +1402,7 @@ function loadEditor(){
   if(!Array.isArray(c.tsNextList))c.tsNextList=(c.tsNext||"").trim()?c.tsNext.split(/\r?\n/).map(s=>s.replace(/^[・\-•\s]+/,"").trim()).filter(Boolean):[];
   if(!c.tsName)c.tsName=localStorage.getItem("reporterName")||"";
   setV("tsName",c.tsName);
+  setV("tsDraftName",(c.name&&c.name!=="TAIYOSHEET 週報")?c.name:"");   // 下書き名（既定名のときは空欄表示）
   if((c.mode||curMode)==="plan"){if(!c.tsThisList.length)c.tsThisList=[""];if(!c.tsNextList.length)c.tsNextList=[""];}   // 最初から1行分の入力欄を表示
   if(!c.thisDays||!c.thisDays.length)c.thisDays=blankDays();
   if(!c.nextDays||!c.nextDays.length)c.nextDays=blankDays();
@@ -1578,7 +1584,7 @@ function collect(){
     c.contract=moneyDigits(val("fContract"));c.budget01=moneyDigits(val("fBudget01"));c.budget02=moneyDigits(val("fBudget02"));c.zougen=moneyDigits(val("fZougen"));
     updateAutoRates();c.riritsu0=val("fRiritsu0");c.riritsu=val("fRiritsu");c.kaizen=val("fKaizen").trim();   // 利益率（契約時/02実行予算）・改善率は自動計算値を保存（手入力不可）
     c.date=todayISO();c.tanto=val("fTanto");c.report=val("fReport");c.kenan=val("fKenan");c.issue=val("fIssue");
-  }else{c.name="TAIYOSHEET 週報";c.date=todayISO();c.tanto="";
+  }else{c.name=val("tsDraftName").trim()||"TAIYOSHEET 週報";c.date=todayISO();c.tanto="";   // 下書き名を付けると別の下書き（別カード）として保存できる。空欄は従来どおり既定の1件
     c.tsName=val("tsName").trim();if(c.tsName)localStorage.setItem("reporterName",c.tsName);
     c.tsThisList=(c.tsThisList||[]).map(s=>(s||"").trim());c.tsNextList=(c.tsNextList||[]).map(s=>(s||"").trim());
     c.tsThis=c.tsThisList.filter(Boolean).join("\n");c.tsNext=c.tsNextList.filter(Boolean).join("\n");}
