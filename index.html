@@ -781,7 +781,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     <div class="datarow">
       <button onclick="loadSample()">サンプルを入れる</button>
     </div>
-    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-11-28c（スマホPDFの重複・崩れを修正：1枚にまとめて描く方式に変更）</div>
+    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-11-28d（スマホのPDFを「プリント→PDF保存」方式に変更：文字くっきり・崩れなし）</div>
   </div>
 
   <!-- EDITOR -->
@@ -1701,30 +1701,15 @@ function sharePDF(){
   // PDFを出しても「提出済」にはしない（下書きのまま）。提出済への切替は「提出済にする」ボタンで行う
   const isMobile=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
   if(isMobile){
-    // スマホ：先にPDFを生成してから開く／共有する。
-    //  以前は先に新しいタブを開いていたが、タブが前面に出るとこのアプリ画面が裏に回り、
-    //  生成処理(requestAnimationFrame等)が一時停止して「作成中」で止まることがあったため、
-    //  生成を前面で完了させてから提示する方式にした。
-    const btn=document.querySelector("#fabPreview .btn.go");const o=btn?btn.textContent:"";if(btn){btn.disabled=true;btn.textContent="PDF作成中…";}
-    const TIMEOUT=45000;   // 万一固まっても必ず復帰する安全網
-    Promise.race([buildReportPDFBlob(),new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),TIMEOUT))]).then(blob=>{
-      if(btn){btn.disabled=false;btn.textContent=o;}
-      if(!blob)return;
-      window.__lastPDF={blob};
-      const fname=(cur?pdfBaseName(cur):"週報")+".pdf";
-      // まず端末の共有シート（LINE WORKS等へ直接送れる）を試す
-      try{
-        const file=new File([blob],fname,{type:"application/pdf"});
-        if(navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){
-          navigator.share({files:[file],title:fname}).catch(err=>{if(err&&err.name==="AbortError")return;openPdfBlob(blob);});
-          return;
-        }
-      }catch(e){}
-      openPdfBlob(blob);   // 共有が使えない端末は同じタブでPDFを表示（そこの共有ボタンから送れる）
-    }).catch(()=>{
-      if(btn){btn.disabled=false;btn.textContent=o;}
-      alert("PDFを作成できませんでした。お手数ですが、画面を開き直してもう一度お試しください。");
-    });
+    // スマホ：画像化(html2canvas)はiPhoneの機種差でPDFのページがずれて重複する不具合があるため、
+    //  スマホ自身の「プリント → PDFで保存／共有」を使う（文字がくっきり・ページ崩れが原理的に起きない）。
+    //  印刷用レイアウト(@media print)により、シート(#preview内の#sheet)だけがA4できれいに出力される。
+    //  iPhoneは印刷プレビューの共有ボタンから、そのままLINE WORKS等へ送るか「ファイルに保存」できる。
+    if(cur)renderSheet(cur);          // プレビューのシートを今の内容に更新
+    go("preview");                    // 印刷対象(#preview)を表示
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{   // レイアウト確定後に印刷を開く
+      try{window.print();}catch(e){alert("印刷を開けませんでした。お手数ですが、もう一度お試しください。");}
+    }));
   }else{savePDFdesktop();}        // パソコン：日本語ファイル名で保存（対応ブラウザは保存ダイアログ、非対応は英字名でダウンロード）
 }
 // スマホ：新しいタブを開かず、同じタブでPDFを表示する（裏回りによる生成停止を避ける）。PDF画面の共有ボタンからLINE WORKSへ送れる。
