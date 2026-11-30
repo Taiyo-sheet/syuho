@@ -781,7 +781,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     <div class="datarow">
       <button onclick="loadSample()">サンプルを入れる</button>
     </div>
-    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-11-30c（長い週報も鮮明に：1ページずつ区切って描く方式。各画像は2048px以内）</div>
+    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-11-30d（計画推進部→「営業部」表記に変更／既存データは自動引き継ぎ）</div>
   </div>
 
   <!-- EDITOR -->
@@ -795,7 +795,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         <div class="grp" id="typeBox">
           <div class="gh">種別をえらぶ</div>
           <div class="pick"><button id="segGenba" onclick="setMode('genba')">工事部</button>
-            <button id="segPlan" onclick="setMode('plan')">TAIYOSHEET部</button></div>
+            <button id="segPlan" onclick="setMode('plan')">営業部</button></div>
         </div>
         <div class="grp">
           <div class="gh">物件・工期・出来高 <span class="carrytag">自動引き継ぎ</span></div>
@@ -878,7 +878,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         <div class="grp" id="typeBoxP">
           <div class="gh">種別をえらぶ</div>
           <div class="pick"><button id="segGenba2" onclick="setMode('genba')">工事部</button>
-            <button id="segPlan2" onclick="setMode('plan')">TAIYOSHEET部</button></div>
+            <button id="segPlan2" onclick="setMode('plan')">営業部</button></div>
         </div>
         <div class="grp">
           <div class="gh">記入者</div>
@@ -999,7 +999,7 @@ function pdfBaseName(c){const d=c.date||todayISO();const clean=s=>s.replace(/[\\
   const who=((c.tanto||"").trim())||"名前なし";const ymd=d.replace(/-/g,"");const name=((c.name||"").trim())||"物件名なし";return clean(`週報_${who}_${ymd}_${name}`);}
 // パソコンのダウンロードはブラウザが日本語ファイル名を落としてしまう（download.pdfになる）ため、英字＋日付で確実に名前を付ける（名前に英字があれば併記）
 function pdfDownloadName(c){const toAscii=s=>(s||"").replace(/[^\x20-\x7E]/g,"").replace(/[\\\/:*?"<>|]+/g,"").replace(/\s+/g,"");const d=c.date||todayISO();
-  if(c.mode==="plan"){const a=toAscii(c.tsName);return `TAIYOSHEET_${d}${a?"_"+a:""}.pdf`;}
+  if(c.mode==="plan"){const a=toAscii(c.tsName);return `eigyo_${d}${a?"_"+a:""}.pdf`;}
   const ymd=d.replace(/-/g,"");const a=[toAscii(c.tanto),toAscii(c.name)].filter(Boolean).join("_");return `weekly_${ymd}${a?"_"+a:""}.pdf`;}
 const fmtD=iso=>{if(!iso)return"";const p=iso.split("-");return p.length===3?`${+p[1]}/${+p[2]}`:iso;};
 function parseISO(s){if(!s)return new Date();const p=s.split("-");return new Date(+p[0],(+p[1]||1)-1,(+p[2]||1));}
@@ -1058,7 +1058,7 @@ function renderHome(){
     const who=(p.mode==="plan"&&rep&&(rep.tsName||"").trim())?"・記入者 "+esc(rep.tsName):"";
     return `<div class="pcard" onclick="openProject('${p.id}')">
       <div class="pico">${ico}</div>
-      <div style="flex:1;min-width:0"><div class="pn">${esc(p.name)}</div><div class="pm">${p.mode==="plan"?"TAIYOSHEET":"工事部"}${p.meta?"・"+esc(p.meta):""}${who}</div></div>
+      <div style="flex:1;min-width:0"><div class="pn">${esc(p.name)}</div><div class="pm">${p.mode==="plan"?"営業部":"工事部"}${p.meta?"・"+esc(p.meta):""}${who}</div></div>
       <span class="badge ${status}" ${rep?`onclick="event.stopPropagation();toggleSubmit('${rep.id}')" style="cursor:pointer" title="タップで「提出済／下書き」を切替"`:""}>${label}</span>
       <button class="pdel" onclick="event.stopPropagation();delProject('${p.id}')" aria-label="削除">${ICON_TRASH}</button>
       <span class="chev">›</span></div>`;}).join("");
@@ -1411,7 +1411,7 @@ function loadEditor(){
   if(!Array.isArray(c.tsNextList))c.tsNextList=(c.tsNext||"").trim()?c.tsNext.split(/\r?\n/).map(s=>s.replace(/^[・\-•\s]+/,"").trim()).filter(Boolean):[];
   if(!c.tsName)c.tsName=localStorage.getItem("reporterName")||"";
   setV("tsName",c.tsName);
-  setV("tsDraftName",(c.name&&c.name!=="TAIYOSHEET 週報")?c.name:"");   // 下書き名（既定名のときは空欄表示）
+  setV("tsDraftName",(c.name&&c.name!=="営業部 週報")?c.name:"");   // 下書き名（既定名のときは空欄表示）
   if((c.mode||curMode)==="plan"){if(!c.tsThisList.length)c.tsThisList=[""];if(!c.tsNextList.length)c.tsNextList=[""];}   // 最初から1行分の入力欄を表示
   if(!c.thisDays||!c.thisDays.length)c.thisDays=blankDays();
   if(!c.nextDays||!c.nextDays.length)c.nextDays=blankDays();
@@ -1593,7 +1593,7 @@ function collect(){
     c.contract=moneyDigits(val("fContract"));c.budget01=moneyDigits(val("fBudget01"));c.budget02=moneyDigits(val("fBudget02"));c.zougen=moneyDigits(val("fZougen"));
     updateAutoRates();c.riritsu0=val("fRiritsu0");c.riritsu=val("fRiritsu");c.kaizen=val("fKaizen").trim();   // 利益率（契約時/02実行予算）・改善率は自動計算値を保存（手入力不可）
     c.date=todayISO();c.tanto=val("fTanto");c.report=val("fReport");c.kenan=val("fKenan");c.issue=val("fIssue");
-  }else{c.name=val("tsDraftName").trim()||"TAIYOSHEET 週報";c.date=todayISO();c.tanto="";   // 下書き名を付けると別の下書き（別カード）として保存できる。空欄は従来どおり既定の1件
+  }else{c.name=val("tsDraftName").trim()||"営業部 週報";c.date=todayISO();c.tanto="";   // 下書き名を付けると別の下書き（別カード）として保存できる。空欄は従来どおり既定の1件
     c.tsName=val("tsName").trim();if(c.tsName)localStorage.setItem("reporterName",c.tsName);
     c.tsThisList=(c.tsThisList||[]).map(s=>(s||"").trim());c.tsNextList=(c.tsNextList||[]).map(s=>(s||"").trim());
     c.tsThis=c.tsThisList.filter(Boolean).join("\n");c.tsNext=c.tsNextList.filter(Boolean).join("\n");}
@@ -1617,7 +1617,7 @@ function buildText(c){
     if(c.kenan.trim())L.push(`■ 懸案事項 → 対応\n${c.kenan}`);
     if(c.issue.trim())L.push(`■ クレーム・問い合わせ\n${c.issue}`);
   }else{
-    L.push(`【TAIYOSHEET 週報】`);if(c.date)L.push(`報告日：${fmtD(c.date)}`);L.push("");
+    L.push(`【営業部 週報】`);if(c.date)L.push(`報告日：${fmtD(c.date)}`);L.push("");
     const dayHasP=arr=>(arr||[]).some(d=>!d.off&&(d.text||"").trim());
     if(dayHasP(c.thisDays)||dayHasP(c.nextDays)||!((c.tsThis||"").trim()||(c.tsNext||"").trim())){
       L.push("■ 今週の予定");(c.thisDays||[]).forEach((d,i)=>L.push(`　${dayMD(c.week,0,i)}（${d.d}）：${d.off?"休み":((d.text||"").trim()||"―")}`));
@@ -1718,7 +1718,7 @@ function buildSheetHTML(c){
     if(td.length)body+=sec(`やること（${td.filter(t=>t.done).length}/${td.length}）`,td.map(t=>{const m=t.done?'<span class="ckbadge done">✓</span>':'<span class="ckbadge"></span>';return `<div class="cl2" style="padding-left:4px">${m} ${esc(t.text)}</div>`;}).join(""));
     const pr=(c.props||[]).filter(x=>x&&(x.name||"").trim());
     if(pr.length)body+=sec("物件・案件リスト",pr.map(x=>`<div class="bl2">・${esc(x.name)}${x.status?`<br><span style="color:var(--muted)">${esc(x.status)}</span>`:""}</div>`).join(""));
-    head=`TAIYOSHEET 計画推進部 週報`;const pchip=(l,v)=>`<span class="mchip"><span class="ml">${l}</span><b class="mv">${v}</b></span>`;const pm=[];if(c.date)pm.push(pchip("報告日",fmtD(c.date)));const sp=weekSpan(c.week);if(sp)pm.push(pchip("対象週",sp));if((c.tsName||"").trim())pm.push(pchip("記入者",esc(c.tsName)));metaHtml=pm.join("")||"　";
+    head=`営業部 週報`;const pchip=(l,v)=>`<span class="mchip"><span class="ml">${l}</span><b class="mv">${v}</b></span>`;const pm=[];if(c.date)pm.push(pchip("報告日",fmtD(c.date)));const sp=weekSpan(c.week);if(sp)pm.push(pchip("対象週",sp));if((c.tsName||"").trim())pm.push(pchip("記入者",esc(c.tsName)));metaHtml=pm.join("")||"　";
   }
   const photos=(c.photos&&c.photos.length)?`<div class="sec2 photosec"><h4>写真</h4><div class="sheet-photos">${c.photos.map(p=>`<figure><img src="${p.data}"><figcaption>${esc(p.cap||"")}</figcaption></figure>`).join("")}</div></div>`:"";
   const bodyCls=c.mode==="plan"?"sheet-body onecol":"sheet-body";   // TAIYOSHEET部は1列（縦に詰めてまとまりよく）
@@ -1899,7 +1899,7 @@ function loadSample(){
   const tra={ "足場仮設工事":"2025-09-04","下地調査":"2025-09-08","下地補修工事":"2025-09-16","高圧洗浄工事":"2025-10-06","鉄部塗装工事":"2025-10-14","外壁塗装工事":"2025-10-27" };
   checks[1].items.forEach(it=>{if(tra[it.name]){it.date=tra[it.name];it.done=true;}}); // 工種開始日
   checks[3].items.forEach((it,i)=>{it.date=["2025-09-30","2025-11-30","2026-02-28"][i]||"";it.done=i<1;}); // 入金
-  state={projects:[{id:"p1",name:"●●●大規模修繕工事",mode:"genba",meta:"出来高 65%"},{id:"p2",name:"TAIYOSHEET 週報",mode:"plan",meta:""}],
+  state={projects:[{id:"p1",name:"●●●大規模修繕工事",mode:"genba",meta:"出来高 65%"},{id:"p2",name:"営業部 週報",mode:"plan",meta:""}],
    reports:[{id:"r1",projectId:"p1",name:"●●●大規模修繕工事",week:wkPrev,mode:"genba",
      date:toLocalISO(new Date(Date.now()-7*864e5)),kokiStart:"2025-09-01",kokiEnd:"2026-02-14",deki:"60",riritsu:"15.5",tanto:"太陽 太郎",
      kotei:"やや遅延",report:"塗装工事が天候で遅延気味。来週応援を希望。",thisDays:blankDays(),nextDays,checks,
@@ -1912,6 +1912,9 @@ document.addEventListener("input",e=>{if(e.target&&e.target.tagName==="TEXTAREA"
 // PCのライブプレビュー更新（入力・選択・ボタン操作すべてを拾う。処理はデバウンス）
 ["input","change","click"].forEach(ev=>document.addEventListener(ev,e=>{if(e.target&&e.target.closest&&e.target.closest("#editor"))scheduleLive();}));
 function normalizeState(){
+  // 旧「TAIYOSHEET 週報」を新しい既定名「営業部 週報」へ付け替え（既存の下書き・保存データをそのまま引き継ぐ）
+  (state.projects||[]).forEach(p=>{if(p.name==="TAIYOSHEET 週報")p.name="営業部 週報";});
+  (state.reports||[]).forEach(r=>{if(r.name==="TAIYOSHEET 週報")r.name="営業部 週報";});
   const def={};CHECK_DEF.forEach(p=>def[p.phase]={hasDate:p.hasDate,addLabel:p.addLabel||""});
   (state.reports||[]).forEach(r=>{if(r.checks)r.checks.forEach(ph=>{if(ph.phase==="入金")ph.phase="請求入金";if(def[ph.phase]){ph.hasDate=def[ph.phase].hasDate;ph.addLabel=def[ph.phase].addLabel;}if(ph.items)ph.items.forEach(i=>{if(i.date===undefined)i.date="";if(i.date2===undefined)i.date2="";if(i.done2===undefined)i.done2=false;if(ph.addLabel==="請求"&&typeof i.name==="string")i.name=i.name.replace(/^請求(?=\d)/,"");if(ph.phase==="請求入金"&&i.note===undefined)i.note="";if(ph.phase==="請求入金"&&PAYNOTE[i.name]&&i.note===PAYNOTE[i.name])i.note="";});
     // 既存レポートの工種欄に「シーリング工事」が無ければ、高圧洗浄工事の次に挿入（無ければ末尾）
