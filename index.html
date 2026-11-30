@@ -781,7 +781,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     <div class="datarow">
       <button onclick="loadSample()">サンプルを入れる</button>
     </div>
-    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-11-30a（スマホPDFの原因特定用：ボタンに確認ポップアップを一時表示）</div>
+    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-11-30b（スマホPDF：共有方式に戻し画像を2048px以内に縮小／崩れ対策）</div>
   </div>
 
   <!-- EDITOR -->
@@ -1701,28 +1701,29 @@ function sharePDF(){
   // PDFを出しても「提出済」にはしない（下書きのまま）。提出済への切替は「提出済にする」ボタンで行う
   const isMobile=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
   if(isMobile){
-    // スマホ：画像化(html2canvas)はiPhoneの機種差でPDFのページがずれて重複する不具合があるため、
-    //  スマホ自身の「プリント → PDFで保存／共有」を使う（文字がくっきり・ページ崩れが原理的に起きない）。
-    //  印刷用レイアウト(@media print)により、シート(#preview内の#sheet)だけがA4できれいに出力される。
-    //  iPhoneは印刷プレビューの共有ボタンから、そのままLINE WORKS等へ送るか「ファイルに保存」できる。
-    // 重要：iPhoneのSafariは window.print() を「タップしたその場（ユーザー操作の中）」で
-    //  呼ばないと無効化される。遅らせる（requestAnimationFrame/setTimeout）と何も起きないため、
-    //  同期的にそのまま呼ぶ。印刷対象(#sheet)は確認画面で既に描画済み。
-    if(cur)renderSheet(cur);          // プレビューのシートを今の内容に更新（同期）
-    go("preview");                    // 印刷対象(#preview)を表示（同期）
-    // --- 一時的な診断表示（原因特定用。確認できたら次の版で削除します） ---
-    try{
-      var ua=navigator.userAgent;
-      var inApp=/Line\/|WorksMobile|FBAN|FBAV|Instagram|MicroMessenger|KAKAOTALK|; wv\)/i.test(ua);
-      var hasPrint=(typeof window.print==="function");
-      var hasShare=!!(navigator.share&&navigator.canShare);
-      var sz="計測できず";
-      try{var st=document.getElementById("pdfStage");st.className="pdfmode";st.innerHTML=buildSheetHTML(cur);
-        var t=st.querySelector(".sheet");if(t)sz="794 x "+Math.ceil(t.getBoundingClientRect().height)+"px";
-        st.innerHTML="";st.className="";}catch(e){sz="計測エラー";}
-      alert("【確認用】この内容をそのまま教えてください\n\n印刷(print)が使える: "+hasPrint+"\n共有(share)が使える: "+hasShare+"\nアプリ内ブラウザ: "+inApp+"\n報告書サイズ: "+sz+"\n\nブラウザ: "+ua.slice(0,90));
-    }catch(e){}
-    try{window.print();}catch(e){alert("印刷を開けませんでした。お手数ですが、もう一度お試しください。");}
+    // スマホ：以前から動いていた「PDF画像を作って共有シートで送る」方式に戻す。
+    //  ただし機種によってはcanvasの上限が低く（4000pxでも崩れた実績あり）、長い週報で
+    //  画像が切り詰められてページがずれる不具合があったため、画像の1辺を 2048px 以内に
+    //  抑えて生成する（切り詰めが起きない＝崩れない。長い週報は解像度が少し下がる）。
+    const btn=document.querySelector("#fabPreview .btn.go");const o=btn?btn.textContent:"";if(btn){btn.disabled=true;btn.textContent="PDF作成中…";}
+    const TIMEOUT=45000;
+    Promise.race([buildReportPDFBlob(2048),new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),TIMEOUT))]).then(blob=>{
+      if(btn){btn.disabled=false;btn.textContent=o;}
+      if(!blob)return;
+      window.__lastPDF={blob};
+      const fname=(cur?pdfBaseName(cur):"週報")+".pdf";
+      try{
+        const file=new File([blob],fname,{type:"application/pdf"});
+        if(navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){
+          navigator.share({files:[file],title:fname}).catch(err=>{if(err&&err.name==="AbortError")return;openPdfBlob(blob);});
+          return;
+        }
+      }catch(e){}
+      openPdfBlob(blob);   // 共有が使えない端末は同じタブでPDFを表示（そこの共有ボタンから送れる）
+    }).catch(()=>{
+      if(btn){btn.disabled=false;btn.textContent=o;}
+      alert("PDFを作成できませんでした。お手数ですが、画面を開き直してもう一度お試しください。");
+    });
   }else{savePDFdesktop();}        // パソコン：日本語ファイル名で保存（対応ブラウザは保存ダイアログ、非対応は英字名でダウンロード）
 }
 // スマホ：新しいタブを開かず、同じタブでPDFを表示する（裏回りによる生成停止を避ける）。PDF画面の共有ボタンからLINE WORKSへ送れる。
@@ -1735,7 +1736,7 @@ async function ensureLibs(){
   // html2canvas / jsPDF はファイル内に同梱済みのため、ネット接続なしでも利用できる（読み込み確認のみ）
   return typeof html2canvas!=="undefined"&&!!window.jspdf;
 }
-async function buildReportPDFBlob(){
+async function buildReportPDFBlob(maxDim){
   const ok=await ensureLibs();
   if(!ok){alert("PDF機能を準備できませんでした。ページを開き直すか、SafariかChromeで開いてお試しください。");return null;}
   window.__pdfBuilding=true;
@@ -1757,7 +1758,7 @@ async function buildReportPDFBlob(){
     // かえって内容が重複して崩れた。そこでシート全体を1枚のcanvasに描く確実な方式に戻し、
     // 縦が長い（ページ数が多い）ときは倍率を自動で下げて、1辺が必ずiOSの上限内に収まるようにする
     // （長い帳票は少し解像度が下がるが、崩れずに必ず描ける）。
-    const MAX_AREA=16*1000*1000,MAX_DIM=4000;   // iOSの辺上限(約4096)より少し小さめにして確実に収める
+    const MAX_AREA=16*1000*1000,MAX_DIM=maxDim||4000;   // スマホは機種差で上限が低い場合があるため、呼び出し側で小さめ(2048)を指定して確実に収める
     let sc=Math.min(2,Math.sqrt(MAX_AREA/(cssW*cssH)),MAX_DIM/cssW,MAX_DIM/cssH);
     if(!isFinite(sc)||sc<=0)sc=1;
     const canvas=await html2canvas(target,{scale:sc,backgroundColor:"#ffffff",useCORS:true,width:cssW,height:cssH,windowWidth:cssW,windowHeight:cssH,x:0,y:0,scrollX:0,scrollY:0});
