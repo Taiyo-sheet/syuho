@@ -163,6 +163,12 @@
   .tsrow .cdel{flex:0 0 38px;min-height:38px;border:1.5px solid var(--red);color:var(--red);background:#fff;border-radius:8px;font-size:15px;padding:0}
   .savetoast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(10px);background:var(--navy);color:#fff;padding:9px 18px;border-radius:22px;font-size:13.5px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:9999}
   .savetoast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .savetoast.warn{background:#C0392B;max-width:90vw;white-space:normal;line-height:1.5;text-align:center;padding:12px 18px}
+  /* よく使う言葉（タップで入力） */
+  .phrasechips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}
+  .phrasechips .pclab{font-size:12px;color:var(--muted);width:100%;margin-bottom:2px}
+  .phrasechips .pchip{font-size:13px;background:#EEF3F8;border:1px solid #D4DEE8;color:#2b4a6b;border-radius:999px;padding:6px 11px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .phrasechips .pchip:active{background:#DCE7F1}
   .savebtn{width:100%;min-height:46px;margin-top:8px;background:var(--navy);border:none;color:#fff;border-radius:10px;font-weight:800;font-size:15px}
   .sharebtn{width:100%;min-height:52px;margin-top:10px;background:#06C755;border:none;color:#fff;border-radius:12px;font-weight:800;font-size:16px}
   .prow{display:flex;gap:8px;align-items:center;margin-bottom:10px}
@@ -789,7 +795,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       <button onclick="loadSample()">サンプルを入れる</button>
     </div>
     <div class="hint" style="text-align:center;margin-top:8px">週報データはこの端末（ブラウザ）に保存されます。機種変更やデータ消去にそなえて、ときどき「バックアップ（保存）」で控えを取っておくと安心です。別の端末やデータを消したあとは「復元（読み込み）」で元に戻せます。</div>
-    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-11-30e（バックアップ／復元ボタンを追加・音声入力ボタンを分かりやすく）</div>
+    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-11-30f（保存できない時に警告・よく使う言葉を学習してタップ入力）</div>
   </div>
 
   <!-- EDITOR -->
@@ -832,6 +838,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         <div class="grp">
           <div class="gh">今週の実績（日別）<span class="carrytag" id="reflectTag" style="display:none">先週の予定を反映</span></div>
           <div id="thisDayList"></div>
+          <div class="phrasechips" id="phraseChipsG"></div>
           <div class="hint">先週の「来週予定」が入っています。やった内容に直してください。</div>
         </div>
         <div class="grp">
@@ -901,6 +908,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         <div class="grp">
           <div class="gh">今週の予定（日別）<span class="carrytag" id="tsReflectTag" style="display:none">先週の「来週の予定」を反映</span></div>
           <div id="planThisDayList"></div>
+          <div class="phrasechips" id="phraseChipsP"></div>
           <div class="hint">日付ごとに予定を入れてください。先週の「来週の予定」が自動で引き継がれます。休みの日は「休」ボタンで。</div>
         </div>
         <div class="grp">
@@ -1029,11 +1037,41 @@ let __saveTO=null;
 function scheduleSave(){if(__saveTO)clearTimeout(__saveTO);__saveTO=setTimeout(doAutoSave,700);}
 let __lastToast=0;
 function doAutoSave(){__saveTO=null;try{if(cur&&persist()){const now=Date.now();if(now-__lastToast>4000){__lastToast=now;saveToast("自動保存しました");}}}catch(e){}}
-function saveToast(msg){let t=document.getElementById("saveToast");if(!t){t=document.createElement("div");t.id="saveToast";t.className="savetoast";document.body.appendChild(t);}t.textContent=msg;t.classList.add("show");clearTimeout(t.__to);t.__to=setTimeout(()=>t.classList.remove("show"),1400);}
+function saveToast(msg,ms,warn){let t=document.getElementById("saveToast");if(!t){t=document.createElement("div");t.id="saveToast";t.className="savetoast";document.body.appendChild(t);}t.textContent=msg;t.classList.toggle("warn",!!warn);t.classList.add("show");clearTimeout(t.__to);t.__to=setTimeout(()=>t.classList.remove("show"),ms||1400);}
+// 保存できなかった時の警告（連打を避けるため間隔をあける）
+let __lastSaveWarn=0;
+function warnSaveFailed(){const now=Date.now();if(now-__lastSaveWarn<8000)return;__lastSaveWarn=now;
+  saveToast("⚠️ 保存できませんでした。写真を減らすか、ホームの「バックアップ（保存）」で控えを取ってください。",6500,true);}
+
+/* ── よく使う言葉を覚える（学習）＋タップで入力 ── この端末に入力履歴を記録し、よく使う順にチップで提案する（AIサーバー不要・オフライン） */
+const PHKEY="taiyo-phrase-hist-v1";
+let phraseHist=[];
+function loadPhraseHist(){try{const v=localStorage.getItem(PHKEY);phraseHist=v?(JSON.parse(v)||[]):[];}catch(e){phraseHist=[];}}
+function savePhraseHist(){try{localStorage.setItem(PHKEY,JSON.stringify(phraseHist.slice(0,120)));}catch(e){}}
+function phraseItemsOf(c){const out=[];
+  const addDays=a=>{(a||[]).forEach(d=>{if(d&&!d.off&&(d.text||"").trim())String(d.text).split(/\r?\n/).forEach(s=>{const x=s.trim();if(x)out.push(x);});});};
+  addDays(c.thisDays);addDays(c.nextDays);
+  (c.todos||[]).forEach(t=>{const x=((t&&t.text)||"").trim();if(x)out.push(x);});
+  (c.props||[]).forEach(p=>{const x=((p&&p.name)||"").trim();if(x)out.push(x);});
+  return out;}
+function recordPhrases(c){if(!c)return;const items=phraseItemsOf(c);if(!items.length)return;const now=Date.now();
+  items.forEach(x=>{if(x.length>60)return;const e=phraseHist.find(h=>h.t===x);if(e){e.n=(e.n||1)+1;e.ts=now;}else{phraseHist.push({t:x,n:1,ts:now});}});
+  phraseHist.sort((a,b)=>(b.n-a.n)||(b.ts-a.ts));phraseHist=phraseHist.slice(0,120);savePhraseHist();renderPhraseChips();}
+function renderPhraseChips(){
+  const top=phraseHist.slice().sort((a,b)=>(b.n-a.n)||(b.ts-a.ts)).slice(0,12);
+  const html=top.length?('<div class="pclab">よく使う言葉（タップで入ります）</div>'+top.map(h=>`<button type="button" class="pchip" data-t="${esc(h.t)}" onclick="insertChip(this.dataset.t)">${esc(h.t)}</button>`).join("")):"";
+  ["phraseChipsG","phraseChipsP"].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=html;});}
+function insertChip(text){
+  let el=lastField;
+  if(!el||el.tagName!=="TEXTAREA"||el.disabled){el=document.querySelector("#"+(curMode==="plan"?"planThisDayList":"thisDayList")+" textarea.dt:not([disabled])");}
+  if(!el){saveToast("入力する曜日の欄をタップしてから押してください");return;}
+  const v=el.value.replace(/\s+$/,"");el.value=v?v+"\n"+text:text;
+  el.dispatchEvent(new Event("input",{bubbles:true}));el.focus();ag(el);lastField=el;}
 // 入力途中の仮保存：今の内容を下書きとして保存（提出済にはしない）。あとで「ホーム」から続きを入力できる
 function draftSave(){
   if(!cur)return;
   if(!persist()){alert(curMode==="genba"?"物件名を入れてください。":"氏名・部署を入れてください。");return;}
+  recordPhrases(cur);   // よく使う言葉を学習
   saveToast("仮保存しました（下書き）");
 }
 function agAll(){document.querySelectorAll("#editor textarea").forEach(ag);}
@@ -1435,6 +1473,7 @@ function loadEditor(){
   renderChecks();renderMiles();renderTodos();renderProps();renderPhotos();
   renderTs("tsThisList");renderTs("tsNextList");
   document.getElementById("aiOut").innerHTML="";document.getElementById("aiOutP").innerHTML="";
+  renderPhraseChips();   // よく使う言葉のチップを表示
 }
 function renderKotei(){
   document.getElementById("koteiPick").innerHTML=KOTEI.map(k=>
@@ -1762,11 +1801,13 @@ function persist(){
 function hideShareBtn(){const b=document.getElementById("shareLine"),h=document.getElementById("shareHint");if(b)b.style.display="none";if(h)h.style.display="none";window.__lastPDF=null;}
 function finish(){
   if(!persist()){alert(curMode==="genba"?"物件名を入れてください。":"内容を入れてください。");return;}
+  recordPhrases(cur);   // よく使う言葉を学習
   hideShareBtn();renderSheet(cur);go("preview");
 }
 // パソコン：右側にプレビューが常に見えているため、確認画面をはさまず「できた→PDF」で直接保存する
 function finishPC(){
   if(!persist()){alert(curMode==="genba"?"物件名を入れてください。":"内容を入れてください。");return;}
+  recordPhrases(cur);   // よく使う言葉を学習
   savePDFdesktop();
 }
 function editAgain(){hideShareBtn();go("editor");showStep();}
@@ -1891,9 +1932,12 @@ function copyReport(){navigator.clipboard.writeText(buildText(cur)).then(()=>ale
 
 async function save(){
   const data=JSON.stringify(state);
-  try{localStorage.setItem(KEY,data);}catch(e){}                 // 通常ブラウザ：端末に確実に保存
-  try{if(window.storage&&window.storage.set){await window.storage.set(KEY,data,false);}}catch(e){}  // 対応環境では併用
+  let lsOk=false,storeOk=false;
+  try{localStorage.setItem(KEY,data);lsOk=true;}catch(e){}        // 通常ブラウザ：端末に確実に保存
+  try{if(window.storage&&window.storage.set){await window.storage.set(KEY,data,false);storeOk=true;}}catch(e){}  // 対応環境では併用
   try{window.__mem=data;}catch(e){}                              // 最終フォールバック（同一セッション内）
+  // 端末に確実に残せる保存先（localStorage / 対応ストレージ）が両方失敗＝写真の入れ過ぎ等で容量超過の可能性。黙って消えないよう警告する。
+  if(!lsOk&&!storeOk)warnSaveFailed();
 }
 const LEGACY_KEYS=["taiyo-weekly-maker-v11","taiyo-weekly-maker-v10","taiyo-weekly-maker-v9","taiyo-weekly-maker-v8","taiyo-weekly-maker-v7","taiyo-weekly-maker-v6"];
 async function load(){
@@ -1953,7 +1997,7 @@ function normalizeState(){
 window.matchMedia("(min-width:900px)").addEventListener("change",()=>{
   if(cur&&document.getElementById("editor").style.display!=="none"){collect();showStep();}
 });
-(async()=>{await load();normalizeState();renderHome();go("home");})();
+(async()=>{await load();normalizeState();loadPhraseHist();renderHome();go("home");})();
 </script>
 </body>
 </html>
