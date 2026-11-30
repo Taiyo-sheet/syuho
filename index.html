@@ -781,7 +781,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     <div class="datarow">
       <button onclick="loadSample()">サンプルを入れる</button>
     </div>
-    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-11-30b（スマホPDF：共有方式に戻し画像を2048px以内に縮小／崩れ対策）</div>
+    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-11-30c（長い週報も鮮明に：1ページずつ区切って描く方式。各画像は2048px以内）</div>
   </div>
 
   <!-- EDITOR -->
@@ -1341,6 +1341,57 @@ function composePages(canvas,scale,plan){
   });
   return out;
 }
+// 長い週報向け：高さ方向を「帯」に区切り、各帯を小さなcanvasで鮮明に描く。
+// html2canvasのx/y切り出しはiOSで効かないため使わず、シート自体をCSSで上へずらし(top:-y0)、
+// #pdfStageをその帯の高さに切り抜いて(overflow:hidden)描画する（通常のCSS描画なのでiOSでも正しく出る）。
+async function renderSheetBands(target,cssW,cssH,sc,limit){
+  const stage=target.parentNode;
+  const bandCss=Math.max(1,Math.floor((limit||2000)/sc));   // 1帯のcss高さ（帯canvas=bandCss*sc≤limit）
+  const savedStage=stage.getAttribute("style")||"";
+  const savedSheet=target.getAttribute("style")||"";
+  const bands=[];
+  stage.style.width=cssW+"px";stage.style.overflow="hidden";stage.style.background="#ffffff";
+  for(let y0=0;y0<cssH;y0+=bandCss){
+    const h=Math.min(bandCss,cssH-y0);
+    stage.style.height=h+"px";
+    target.style.position="relative";target.style.top=(-y0)+"px";
+    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+    const canvas=await html2canvas(stage,{scale:sc,backgroundColor:"#ffffff",useCORS:true,width:cssW,height:h,windowWidth:cssW,windowHeight:cssH});
+    bands.push({y0,h,canvas});
+  }
+  target.setAttribute("style",savedSheet);
+  stage.setAttribute("style",savedStage);
+  return bands;
+}
+// バンド群から、元画像のcss矩形[sxCss,tCss〜bCss（幅swCss）]を、destの[dxCss,dyCss]へ複写（scale倍）。境界をまたぐときは分割。
+function drawFromBands(ctx,bands,scale,sxCss,swCss,tCss,bCss,dxCss,dyCss){
+  const sx=Math.round(sxCss*scale),sw=Math.max(1,Math.round(swCss*scale)),dx=Math.round(dxCss*scale);
+  for(let i=0;i<bands.length;i++){
+    const band=bands[i],y0=band.y0,y1=band.y0+band.h;
+    const t=Math.max(tCss,y0),b=Math.min(bCss,y1);
+    if(b<=t)continue;
+    const sy=Math.round((t-y0)*scale),sh=Math.max(1,Math.round((b-t)*scale)),dy=Math.round((dyCss+(t-tCss))*scale);
+    try{ctx.drawImage(band.canvas,sx,sy,sw,sh,dx,dy,sw,sh);}catch(e){}
+  }
+}
+// composePagesのバンド対応版：1枚の巨大canvasの代わりにバンド群を元に各ページ画像を合成する。
+function composePagesBanded(bands,scale,plan){
+  const cw=Math.round(plan.W*scale),pcH=Math.max(1,Math.round(plan.pageH*scale)),lw=Math.max(1,Math.round(scale)),mid=Math.round(plan.midX*scale);
+  const out=[];
+  plan.pages.forEach(ops=>{
+    const c2=document.createElement("canvas");c2.width=cw;c2.height=pcH;
+    const ctx=c2.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,cw,pcH);
+    let colTop=Infinity,colBot=0;
+    ops.forEach(o=>{
+      const dxCss=(o.dx==null?o.sx:o.dx),dyCss=(o.dy||0);
+      drawFromBands(ctx,bands,scale,o.sx,o.sw,o.t,o.b,dxCss,dyCss);
+      if(o.col){const dyp=Math.round(dyCss*scale),shp=Math.max(1,Math.round((o.b-o.t)*scale));colTop=Math.min(colTop,dyp);colBot=Math.max(colBot,dyp+shp);}
+    });
+    if(plan.cols===2&&colBot>colTop){ctx.fillStyle="#C2C9D3";ctx.fillRect(mid-Math.floor(lw/2),colTop,lw,colBot-colTop);}
+    out.push(c2);
+  });
+  return out;
+}
 function nextStep(){
   collect();
   const seq=STEPS[curMode];
@@ -1707,7 +1758,7 @@ function sharePDF(){
     //  抑えて生成する（切り詰めが起きない＝崩れない。長い週報は解像度が少し下がる）。
     const btn=document.querySelector("#fabPreview .btn.go");const o=btn?btn.textContent:"";if(btn){btn.disabled=true;btn.textContent="PDF作成中…";}
     const TIMEOUT=45000;
-    Promise.race([buildReportPDFBlob(2048),new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),TIMEOUT))]).then(blob=>{
+    Promise.race([buildReportPDFBlob(),new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),TIMEOUT))]).then(blob=>{
       if(btn){btn.disabled=false;btn.textContent=o;}
       if(!blob)return;
       window.__lastPDF={blob};
@@ -1753,19 +1804,26 @@ async function buildReportPDFBlob(maxDim){
     const cssW=794,cssH=Math.max(1,Math.ceil(target.getBoundingClientRect().height));
     // ページ割りはhtml2canvasの前に計測する（html2canvasは描画時に元DOMを一時的に変化させるため、後で測ると0になることがある）
     const plan=planPages(target);
-    // iOS/iPhoneのSafariはcanvasの「1辺」が約4096pxを超えると、真っ白・崩れ・内容の重複（同じ所が何度も描かれる）になる。
-    // 以前バンド（帯）分割も試したが、html2canvasの「指定位置から切り出す(x,y)」機能がiOSでは効かず
-    // かえって内容が重複して崩れた。そこでシート全体を1枚のcanvasに描く確実な方式に戻し、
-    // 縦が長い（ページ数が多い）ときは倍率を自動で下げて、1辺が必ずiOSの上限内に収まるようにする
-    // （長い帳票は少し解像度が下がるが、崩れずに必ず描ける）。
-    const MAX_AREA=16*1000*1000,MAX_DIM=maxDim||4000;   // スマホは機種差で上限が低い場合があるため、呼び出し側で小さめ(2048)を指定して確実に収める
-    let sc=Math.min(2,Math.sqrt(MAX_AREA/(cssW*cssH)),MAX_DIM/cssW,MAX_DIM/cssH);
+    // iOS/iPhoneのSafariはcanvasの「1辺」が機種により約2048〜4096pxを超えると、真っ白・崩れ・内容の重複になる。
+    // 長い週報でも文字を鮮明に保つため、全体を1枚に縮小するのではなく「1ページ分ずつ」区切って描き、
+    // 各canvasの1辺を必ず端末上限(LIMIT)以内に収める。短い週報は従来どおり1枚で描く（実績のある確実な経路）。
+    // 注意：html2canvasの切り出し(x,y)はiOSで効かないため、帯描画はシートをCSSで上へずらして行う（renderSheetBands）。
+    const LIMIT=maxDim||2000;                 // canvasの1辺の上限（機種差を考慮して2048より少し小さめ）
+    const pageHcss=297/210*cssW;              // A4 1ページ分のcss高さ(≈1123)
+    let sc=Math.min(2,LIMIT/pageHcss);        // 1ページ分がLIMIT以内に収まる最大倍率（＝鮮明さ最大）
     if(!isFinite(sc)||sc<=0)sc=1;
-    const canvas=await html2canvas(target,{scale:sc,backgroundColor:"#ffffff",useCORS:true,width:cssW,height:cssH,windowWidth:cssW,windowHeight:cssH,x:0,y:0,scrollX:0,scrollY:0});
     const {jsPDF}=window.jspdf;const pdf=new jsPDF("p","mm","a4");
     const pw=210,ph=297;
-    const scale=canvas.width/cssW;
-    const pageCanvases=composePages(canvas,scale,plan);
+    let pageCanvases;
+    if(cssH*sc<=LIMIT){
+      // 短い（1枚に収まる）：全体を1枚描画→ページ合成（従来どおりの確実な経路）
+      const canvas=await html2canvas(target,{scale:sc,backgroundColor:"#ffffff",useCORS:true,width:cssW,height:cssH,windowWidth:cssW,windowHeight:cssH,x:0,y:0,scrollX:0,scrollY:0});
+      pageCanvases=composePages(canvas,canvas.width/cssW,plan);
+    }else{
+      // 長い：高さを「帯」に区切り、各帯を小さなcanvasで鮮明に描いてからページへ合成（各canvasがLIMIT以内）
+      const bands=await renderSheetBands(target,cssW,cssH,sc,LIMIT);
+      pageCanvases=composePagesBanded(bands,sc,plan);
+    }
     for(let pi=0;pi<pageCanvases.length;pi++){
       const pc=pageCanvases[pi];
       const img=pc.toDataURL("image/jpeg",0.92);
