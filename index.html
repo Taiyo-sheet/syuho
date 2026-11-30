@@ -781,7 +781,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     <div class="datarow">
       <button onclick="loadSample()">サンプルを入れる</button>
     </div>
-    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-11-28e（スマホ：PDFボタンでプリントが開くよう修正／プリント→PDF保存方式）</div>
+    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-11-30a（スマホPDFの原因特定用：ボタンに確認ポップアップを一時表示）</div>
   </div>
 
   <!-- EDITOR -->
@@ -1710,6 +1710,18 @@ function sharePDF(){
     //  同期的にそのまま呼ぶ。印刷対象(#sheet)は確認画面で既に描画済み。
     if(cur)renderSheet(cur);          // プレビューのシートを今の内容に更新（同期）
     go("preview");                    // 印刷対象(#preview)を表示（同期）
+    // --- 一時的な診断表示（原因特定用。確認できたら次の版で削除します） ---
+    try{
+      var ua=navigator.userAgent;
+      var inApp=/Line\/|WorksMobile|FBAN|FBAV|Instagram|MicroMessenger|KAKAOTALK|; wv\)/i.test(ua);
+      var hasPrint=(typeof window.print==="function");
+      var hasShare=!!(navigator.share&&navigator.canShare);
+      var sz="計測できず";
+      try{var st=document.getElementById("pdfStage");st.className="pdfmode";st.innerHTML=buildSheetHTML(cur);
+        var t=st.querySelector(".sheet");if(t)sz="794 x "+Math.ceil(t.getBoundingClientRect().height)+"px";
+        st.innerHTML="";st.className="";}catch(e){sz="計測エラー";}
+      alert("【確認用】この内容をそのまま教えてください\n\n印刷(print)が使える: "+hasPrint+"\n共有(share)が使える: "+hasShare+"\nアプリ内ブラウザ: "+inApp+"\n報告書サイズ: "+sz+"\n\nブラウザ: "+ua.slice(0,90));
+    }catch(e){}
     try{window.print();}catch(e){alert("印刷を開けませんでした。お手数ですが、もう一度お試しください。");}
   }else{savePDFdesktop();}        // パソコン：日本語ファイル名で保存（対応ブラウザは保存ダイアログ、非対応は英字名でダウンロード）
 }
