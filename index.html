@@ -104,6 +104,11 @@
   .empty2 .es{font-size:13px;color:var(--muted);margin-top:6px;line-height:1.8}
   .datarow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:20px}
   .datarow button{font-size:12px;color:var(--muted);background:none;border:1px solid var(--line);border-radius:999px;padding:9px 16px;font-weight:700}
+  .datarow label.filebtn{font-size:12px;color:var(--muted);background:none;border:1px solid var(--line);border-radius:999px;padding:9px 16px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center}
+  .datarow button.bk{color:#1f6f43;border-color:#8fd0ac}
+  /* 音声入力ボタン（目立つように） */
+  .micbig{display:inline-flex;align-items:center;gap:6px;background:#FFF4D6;border:1.5px solid #E6C34D;color:#8a6d00;font-weight:700;font-size:15px;border-radius:999px;padding:10px 16px;cursor:pointer;margin:2px 0}
+  .micbig:active{background:#FBE9B0}
   .carrytag{font-size:11px;color:var(--green);background:var(--green-bg);border-radius:5px;padding:2px 8px;margin-left:8px;font-weight:700}
 
   /* 日別 */
@@ -779,9 +784,12 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     <div class="sec-label">物件・案件 <span class="c" id="homeCount"></span><span class="hstatus" id="homeStatus" style="display:none"></span></div>
     <div id="projList"></div>
     <div class="datarow">
+      <button class="bk" onclick="exportData()">💾 バックアップ（保存）</button>
+      <label class="filebtn">📂 復元（読み込み）<input type="file" accept="application/json,.json" onchange="importData(event)" style="display:none"></label>
       <button onclick="loadSample()">サンプルを入れる</button>
     </div>
-    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-11-30d（計画推進部→「営業部」表記に変更／既存データは自動引き継ぎ）</div>
+    <div class="hint" style="text-align:center;margin-top:8px">週報データはこの端末（ブラウザ）に保存されます。機種変更やデータ消去にそなえて、ときどき「バックアップ（保存）」で控えを取っておくと安心です。別の端末やデータを消したあとは「復元（読み込み）」で元に戻せます。</div>
+    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-11-30e（バックアップ／復元ボタンを追加・音声入力ボタンを分かりやすく）</div>
   </div>
 
   <!-- EDITOR -->
@@ -833,8 +841,9 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         <div class="grp">
           <div class="gh">今週の報告</div>
           <textarea id="fReport" placeholder="例：塗装工事が遅延気味、応援希望。近隣挨拶を実施。"></textarea>
+          <button type="button" class="micbig" onclick="voiceInput('fReport')">🎤 音声で入力</button>
           <div id="aiOut"></div>
-          <div class="hint">音声で入れたい時は、キーボードの🎤（音声入力）で話すと入ります。</div>
+          <div class="hint">「🎤 音声で入力」を押して入力欄が開いたら、キーボードの🎤（マイク）を押して話すと文字が入ります。</div>
         </div>
       </div>
 
@@ -900,8 +909,9 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
           <div class="hint">これが翌週の「今週の予定」に自動で引き継がれます。</div>
         </div>
         <div class="grp">
+          <button type="button" class="micbig" onclick="voiceInput()">🎤 音声で入力</button>
           <div id="aiOutP"></div>
-          <div class="hint">入力すると自動で保存されます。あとで「ホーム」から続きを入力できます。音声で入れたい時は、キーボードの🎤（音声入力）で話すと入ります。</div>
+          <div class="hint">入力すると自動で保存されます。あとで「ホーム」から続きを入力できます。「🎤 音声で入力」を押して、各日の入力欄をタップ→キーボードの🎤（マイク）で話すと入ります。</div>
         </div>
       </div>
 
@@ -1572,6 +1582,19 @@ function toggleMic(){
   rec.onerror=e=>{done();const er=e&&e.error;if(er==="not-allowed"||er==="service-not-allowed"){micMsg(note,"マイクの使用が許可されていません。ブラウザの設定でマイクを許可するか、<b>キーボードの🎤</b>をお使いください。");}else if(er&&er!=="aborted"&&er!=="no-speech"){micMsg(note,"この画面では音声が使えないようです。<b>キーボードの🎤</b>をお使いください。");}};
   try{rec.start();}catch(e){done();micMsg(note,"音声を開始できませんでした。<b>キーボードの🎤</b>をお使いください。");}
 }
+// 画面上の「🎤 音声で入力」ボタン用。入力欄を開き、使い方を案内する（iPhoneはキーボードの🎤が確実）。
+function voiceInput(id){
+  const note=curMode==="plan"?"aiOutP":"aiOut";
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(id){const el=document.getElementById(id);if(el){el.focus();lastField=el;}}
+  if(IS_IOS||!SR){
+    micMsg(note,(curMode==="plan"&&!id)
+      ? "<b>各日の入力欄をタップ</b>して、キーボードの<b>🎤（マイク）</b>を押して話すと、その欄に文字が入ります。"
+      : "入力欄が開きました。キーボードの<b>🎤（マイク）</b>を押して話すと、この欄に文字が入ります。");
+    return;
+  }
+  toggleMic();   // パソコン等：そのまま音声認識で入力
+}
 function insertText(el,t){if(!el)return;const s=el.selectionStart??el.value.length,e=el.selectionEnd??el.value.length;
   el.value=el.value.slice(0,s)+t+el.value.slice(e);el.dispatchEvent(new Event("input",{bubbles:true}));el.focus();ag(el);}
 
@@ -1890,7 +1913,9 @@ async function load(){
   try{if(window.__mem)state=JSON.parse(window.__mem);}catch(e){}
 }
 function exportData(){const b=new Blob([JSON.stringify(state)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=`週報データ_${todayISO()}.json`;a.click();URL.revokeObjectURL(a.href);}
-function importData(ev){const f=ev.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);state={projects:d.projects||[],reports:d.reports||[]};save();renderHome();}catch(e){alert("読み込めませんでした。");}};r.readAsText(f);ev.target.value="";}
+function importData(ev){const f=ev.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);const np=(d.projects||[]).length,nr=(d.reports||[]).length;
+  if(!confirm(`バックアップを読み込みます（物件・案件 ${np}件／週報 ${nr}件）。\n今あるデータは置き換わります。よろしいですか？`)){ev.target.value="";return;}
+  state={projects:d.projects||[],reports:d.reports||[]};normalizeState();save();renderHome();alert("復元しました。");}catch(e){alert("読み込めませんでした。正しいバックアップファイル（週報データ_〇〇.json）か確認してください。");}};r.readAsText(f);ev.target.value="";}
 function loadSample(){
   const wkPrev=weekKey(new Date(Date.now()-7*864e5));
   const nextDays=DAYS.map((d,i)=>({d,off:i===0,text:i===0?"":["","シール打設（東面）","鉄部塗装","防水下地処理","長尺シート貼り","高圧洗浄","足場点検"][i]||""}));
