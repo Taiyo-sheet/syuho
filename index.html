@@ -6,6 +6,12 @@
 <meta http-equiv="Cache-Control" content="no-cache">
 <title>株式会社太陽 週報</title>
 <style>
+  .k-card{background:#fff;border-radius:8px;box-shadow:0 1px 3px rgba(16,35,63,.06);padding:14px;margin-bottom:12px}
+  .k-card h2{margin:0 0 6px;font-size:17px;color:var(--navy);line-height:1.4}.k-card ul{margin:0;padding-left:1.2em}.k-card li{overflow-wrap:anywhere}
+  .k-dlg{position:fixed;inset:0;background:rgba(16,35,63,.5);z-index:100;display:flex;align-items:center;justify-content:center;padding:20px}
+  .k-dlg>div{background:#fff;border-radius:12px;padding:20px;max-width:420px;width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
+  .k-dlg button{font:inherit;font-weight:700;min-height:44px;border-radius:8px;border:1px solid var(--navy);background:#fff;color:var(--navy);width:100%;margin-top:10px}.k-dlg button.go{background:var(--navy);color:#fff}
+  #kErr{background:#B42318;color:#fff;padding:10px 14px;font-size:14px;font-weight:700}
   :root{
     --navy:#14284B; --header:#10233F; --bg:#F7F8FB; --panel:#FFF;
     --ink:#2E2E2E; --muted:#6D7684; --line:#E1E5EC;
@@ -774,6 +780,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 </script>
 </head>
 <body>
+<div id="kErr" role="alert" hidden></div>
 <div class="app">
   <div class="bar">
     <button class="back" id="backBtn" style="display:none" onclick="onBack()" aria-label="戻る">‹</button>
@@ -783,6 +790,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 
   <!-- HOME -->
   <div id="home" class="pad">
+    <div class="k-card" id="kToday" hidden></div>
     <div class="hero">
       <div class="hero-t">今週の週報をつくる</div>
       <div class="hero-s">物件をえらんで、写真とチェックだけ。先週の予定は自動で引き継がれます。</div>
@@ -794,8 +802,8 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       <label class="filebtn">📂 復元（読み込み）<input type="file" accept="application/json,.json" onchange="importData(event)" style="display:none"></label>
       <button onclick="loadSample()">サンプルを入れる</button>
     </div>
-    <div class="hint" style="text-align:center;margin-top:8px">週報データはこの端末（ブラウザ）に保存されます。機種変更やデータ消去にそなえて、ときどき「バックアップ（保存）」で控えを取っておくと安心です。別の端末やデータを消したあとは「復元（読み込み）」で元に戻せます。</div>
-    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-12-22a（新しい版に自動で切り替わる・前回えらんだ部署で始まる）</div>
+    <div class="hint" id="kHint" style="text-align:center;margin-top:8px">週報データはこの端末（ブラウザ）に保存されます。機種変更やデータ消去にそなえて、ときどき「バックアップ（保存）」で控えを取っておくと安心です。別の端末やデータを消したあとは「復元（読み込み）」で元に戻せます。</div>
+    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-12-22b（kintoneから開くと、どの端末でも続きが出る）</div>
   </div>
 
   <!-- EDITOR -->
@@ -1072,6 +1080,7 @@ function draftSave(){
   if(!cur)return;
   if(!persist()){alert(curMode==="genba"?"物件名を入れてください。":"氏名・部署を入れてください。");return;}
   recordPhrases(cur);   // よく使う言葉を学習
+  if(K)save(true);
   saveToast("仮保存しました（下書き）");
 }
 function agAll(){document.querySelectorAll("#editor textarea").forEach(ag);}
@@ -1085,12 +1094,14 @@ function go(s){
   document.getElementById("barTitle").textContent=s==="home"?"週報":s==="preview"?"できあがり":"週報をつくる";
   if(s!=="editor")document.body.classList.remove("wideedit");
   if(s==="home")renderHome();
+  kUi();
   window.scrollTo(0,0);
 }
 function onBack(){const scr=document.getElementById("editor").style.display!=="none";
   if(scr){persist();if(step>0){step--;showStep();}else go("home");}else go("home");}
 
 function renderHome(){
+  if(K)kToday();
   document.getElementById("week").textContent=weekLabel();
   const wk=weekKey();const el=document.getElementById("projList");
   const cnt=document.getElementById("homeCount");const st=document.getElementById("homeStatus");
@@ -1162,9 +1173,9 @@ function lastDept(){let m=null;try{m=localStorage.getItem(DEPTKEY);}catch(e){}
   return m==="plan"?"plan":"genba";}
 function newReport(){const m=lastDept();cur=emptyReport(m);setMode(m);loadEditor();step=0;go("editor");showStep();
   document.getElementById("typeBox").style.display="";document.getElementById("typeBoxP").style.display="";}
-function delProject(id){
+async function delProject(id){
   const p=state.projects.find(x=>x.id===id);
-  if(!confirm((p?p.name:"この物件")+"\nを削除しますか？（この物件の週報も消えます）"))return;
+  if(!await ask((p?p.name:"この物件")+"\nを削除しますか？（この物件の週報も消えます）"))return;
   state.projects=state.projects.filter(x=>x.id!==id);
   state.reports=state.reports.filter(r=>r.projectId!==id);
   save();renderHome();
@@ -1185,7 +1196,7 @@ function setMode(m){
 }
 
 function isWide(){return window.matchMedia("(min-width:900px)").matches;}
-function showStep(){
+function showStep(){kUi();
   if(isWide()){showAllSteps();return;}          // PC：全項目を1画面で表示
   document.body.classList.remove("wideedit");
   const seq=STEPS[curMode];if(step>=seq.length)step=seq.length-1;if(step<0)step=0;
@@ -1492,7 +1503,7 @@ function renderDayGrid(key,containerId){
     const md=dayMD(cur.week,off,i);
     return `<div class="day ${cls} ${x.off?"isoff":""}">
       <span class="dl"><span class="dd">${md}</span><span class="dw">${x.d}</span></span>
-      <textarea class="dt" rows="1" placeholder="${x.off?(curMode==="plan"?"休み":"休工日"):"予定"}" ${x.off?"disabled":""} oninput="cur.${key}[${i}].text=this.value;ag(this)">${esc(x.text)}</textarea>
+      <textarea class="dt" rows="1" placeholder="${x.off?(curMode==="plan"?"休み":"休工日"):"予定"}" ${x.off?"disabled":""} oninput="cur.${key}[${i}].text=this.value;ag(this);scheduleSave()">${esc(x.text)}</textarea>
       <button class="offbtn ${x.off?"on":""}" onclick="toggleOff('${key}','${containerId}',${i})">休</button>
     </div>`;}).join("");
   cont.querySelectorAll("textarea").forEach(ag);
@@ -1830,7 +1841,7 @@ function sharePDF(){
     Promise.race([buildReportPDFBlob(),new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),TIMEOUT))]).then(blob=>{
       if(btn){btn.disabled=false;btn.textContent=o;}
       if(!blob)return;
-      window.__lastPDF={blob};
+      window.__lastPDF={blob};if(K)kPdf(blob);
       const fname=(cur?pdfBaseName(cur):"週報")+".pdf";
       try{
         const file=new File([blob],fname,{type:"application/pdf"});
@@ -1920,7 +1931,7 @@ async function savePDFdesktop(){
   const blob=await buildReportPDFBlob();
   if(btn){btn.disabled=false;btn.textContent=o;}
   if(!blob)return;
-  window.__lastPDF={blob};
+  window.__lastPDF={blob};if(K)kPdf(blob);
   if(handle){
     try{const w=await handle.createWritable();await w.write(blob);await w.close();
       alert(`PDFを保存しました（ファイル名：${jaName}）。LINE WORKSのトークに、このPDFを添付して送ってください。`);return;}
@@ -1935,7 +1946,8 @@ function generatePDF(){savePDFdesktop();}   // 互換
 function makePDF(){sharePDF();}
 function copyReport(){navigator.clipboard.writeText(buildText(cur)).then(()=>alert("テキストをコピーしました。")).catch(()=>alert("コピーできませんでした。"));}
 
-async function save(){
+async function save(now){
+  if(K){kSave(now);return;}
   const data=JSON.stringify(state);
   let lsOk=false,storeOk=false;
   try{localStorage.setItem(KEY,data);lsOk=true;}catch(e){}        // 通常ブラウザ：端末に確実に保存
@@ -1944,8 +1956,73 @@ async function save(){
   // 端末に確実に残せる保存先（localStorage / 対応ストレージ）が両方失敗＝写真の入れ過ぎ等で容量超過の可能性。黙って消えないよう警告する。
   if(!lsOk&&!storeOk)warnSaveFailed();
 }
+/* ── kintone の中で開いたとき（?kintone=1）：保存先を kintone にする。どの端末でも自分の週報の続きが開く ── */
+const KORIGIN="https://taiyo1.cybozu.com";
+const K=window.parent!==window&&new URLSearchParams(location.search).has("kintone");
+let kReady=false,kDirty=false,kBusy=false,kTimer=null,kSeq=0;const kWait={};
+function kAsk(op,o,tr){return new Promise((ok,no)=>{const id=++kSeq;const t=setTimeout(()=>{delete kWait[id];no({msg:"timeout"});},45000);kWait[id]=[ok,no,t];window.parent.postMessage({app:"taiyo-syuho",id,op,...(o||{})},KORIGIN,tr||[]);});}
+if(K)window.addEventListener("message",e=>{if(e.source!==window.parent||e.origin!==KORIGIN)return;const m=e.data;if(!m||m.app!=="taiyo-syuho"||!kWait[m.id])return;const w=kWait[m.id];delete kWait[m.id];clearTimeout(w[2]);m.ok?w[0](m.r||{}):w[1](m);});
+const kErr=t=>{const e=document.getElementById("kErr");e.textContent=t||"";e.hidden=!t;};
+function kDialog(m,bs){return new Promise(ok=>{const d=document.createElement("div");d.className="k-dlg";d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");const b=document.createElement("div");b.textContent=m;
+  bs.forEach(([t,v],i)=>{const x=document.createElement("button");x.textContent=t;if(!i)x.className="go";x.onclick=()=>{d.remove();ok(v);};b.append(x);});d.append(b);document.body.append(d);b.querySelector("button").focus();});}
+const ask=async m=>K?kDialog(m,[["はい",true],["やめる",false]]):confirm(m);
+if(K)window.alert=m=>{kDialog(m,[["OK",true]]);};
+// 開いていた画面（どの週報の何ページ目か）も一緒に残し、次に開いたときそこから始める
+let kUiOff=false;
+function kUiNow(){const ed=document.getElementById("editor").style.display!=="none";return ed&&cur&&cur.projectId?{pid:cur.projectId,week:cur.week,step}:null;}
+function kUi(){if(K&&kReady&&!kUiOff)kSave();}
+function kResume(ui){kUiOff=true;try{
+    if(ui&&ui.week===weekKey()&&state.reports.some(x=>x.projectId===ui.pid&&x.week===ui.week)){openProject(ui.pid);step=Math.min(ui.step||0,STEPS[curMode].length-1);showStep();}
+    else{cur=null;go("home");}
+  }finally{kUiOff=false;}}
+if(K)document.addEventListener("input",e=>{if(e.target.closest&&e.target.closest("#editor"))scheduleSave();});
+let kUi0=null,kLast="";
+function kUse(s){kUi0=(s&&s.ui)||null;state={projects:(s&&s.projects)||[],reports:(s&&s.reports)||[]};normalizeState();kLast="";}
+async function kLoad(){
+  document.getElementById("fabHome").style.visibility="hidden";
+  try{const r=await kAsk("init");kUse(r.state);kReady=true;kErr("");document.getElementById("fabHome").style.visibility="";
+    if(r.user&&r.user.name)try{if(!localStorage.getItem("reporterName"))localStorage.setItem("reporterName",r.user.name);}catch(e){}
+  }catch(e){kErr("kintoneから週報を読めませんでした。画面を開き直してください。");}
+  document.getElementById("kHint").textContent="週報は kintone に自動で保存されます。どの端末でも、kintone から開けば続きが出ます。";
+  document.querySelectorAll('#home .datarow .bk,#home .datarow button').forEach(b=>b.style.display="none");
+}
+// 残すのは、物件ごとに新しい2週分（今週と、予定を引き継ぐための先週）だけ
+function kSlim(){const n={};return{ui:kUiNow(),projects:state.projects,reports:state.reports.slice().sort((a,b)=>b.week.localeCompare(a.week)).filter(x=>(n[x.projectId]=(n[x.projectId]||0)+1)<=2)};}
+function kPlan(){
+  const add=(s,n)=>{const d=parseISO(s);d.setDate(d.getDate()+n);return toLocalISO(d);},today=todayISO(),days={},todos=[];
+  state.projects.forEach(p=>{const seen={};const rs=state.reports.filter(x=>x.projectId===p.id).sort((a,b)=>b.week.localeCompare(a.week));
+    rs.forEach(x=>[["thisDays",-1],["nextDays",6]].forEach(([k,o])=>(x[k]||[]).forEach((d,i)=>{const day=add(x.week,o+i);if(seen[day]||day<today)return;seen[day]=1;
+      if(!d.off)String(d.text||"").split(/\r?\n/).map(t=>t.replace(/^[・\-•\s]+/,"").trim()).filter(Boolean).forEach(t=>(days[day]=days[day]||[]).push(p.mode==="genba"?p.name+"："+t:t));})));
+    if(rs[0])(rs[0].todos||[]).filter(t=>!t.done&&(t.text||"").trim()).forEach(t=>todos.push(t.text.trim()));});
+  return{days,todos,today};
+}
+function kToday(){const e=document.getElementById("kToday");e.hidden=!kReady;if(!kReady)return;const p=kPlan(),t=p.days[p.today]||[],li=a=>"<ul>"+a.map(x=>`<li>${esc(x)}</li>`).join("")+"</ul>";
+  e.innerHTML=`<h2>今日やること ${fmtDW(p.today)}</h2>`+(t.length?li(t):'<div class="hint" style="margin:0">今日の予定は書かれていません。</div>')+(p.todos.length?`<h2 style="margin-top:12px">やることリスト（残り${p.todos.length}件）</h2>`+li(p.todos.slice(0,6)):"");}
+function kSave(now){if(!kReady)return;kDirty=true;clearTimeout(kTimer);kTimer=setTimeout(kFlush,now?0:2500);}
+async function kFlush(){
+  if(kBusy||!kDirty)return;kBusy=true;kDirty=false;
+  const p=kPlan(),days={};for(const d in p.days)days[d]=p.days[d].join("／")+(p.todos.length?`（ほか やること${p.todos.length}件）`:"");
+  try{const json=JSON.stringify(kSlim());if(json!==kLast){await kAsk("save",{json,days,today:p.today});kLast=json;}kErr("");}
+  catch(e){kDirty=true;
+    if(e&&e.conflict){kBusy=false;
+      if(await kDialog("ほかの端末で、この週報が直されています。どちらを残しますか？",[["ほかの端末の内容を読み込む",true],["この画面の内容で上書きする",false]])){try{const r=await kAsk("init");kUse(r.state);kDirty=false;kResume(kUi0);kErr("");}catch(x){kErr("読み込めませんでした。画面を開き直してください。");}}
+      else{try{await kAsk("init");}catch(x){}kLast="";kSave(true);}
+      return;}
+    kErr("まだkintoneに保存できていません。通信を確認してください（自動でもう一度保存します）。");clearTimeout(kTimer);kTimer=setTimeout(kFlush,10000);}
+  kBusy=false;if(kDirty&&document.getElementById("kErr").hidden)kSave();
+}
+async function kPdf(blob){
+  const x=state.reports.find(q=>cur&&q.projectId===cur.projectId&&q.week===cur.week);if(x){x.finalized=true;cur.finalized=true;}save(true);
+  try{const buf=await blob.arrayBuffer();await kAsk("pdf",{name:pdfBaseName(cur)+".pdf",buf},[buf]);saveToast("kintoneにもPDFを残しました",2500);}catch(e){kErr("PDFをkintoneに残せませんでした。もう一度PDFにしてください。");}
+}
+async function kCheck(){   // 画面に戻ったとき、ほかの端末で書いた続きに切り替える（この画面に未保存があるときはしない）
+  const free=()=>document.visibilityState==="visible"&&kReady&&!kDirty&&!kBusy&&!__saveTO&&document.getElementById("preview").style.display==="none"&&!window.__pdfBuilding;
+  if(!free())return;
+  try{const r=await kAsk("check");if(!r.same&&free()){kUse(r.state);kResume(kUi0);saveToast("ほかの端末の続きを開きました",2200);}}catch(e){}}
+if(K){document.addEventListener("visibilitychange",kCheck);window.addEventListener("focus",kCheck);}
 const LEGACY_KEYS=["taiyo-weekly-maker-v11","taiyo-weekly-maker-v10","taiyo-weekly-maker-v9","taiyo-weekly-maker-v8","taiyo-weekly-maker-v7","taiyo-weekly-maker-v6"];
 async function load(){
+  if(K)return kLoad();
   // 1) 対応環境のストレージ
   try{if(window.storage&&window.storage.get){
     const r=await window.storage.get(KEY,false);
@@ -1962,8 +2039,8 @@ async function load(){
   try{if(window.__mem)state=JSON.parse(window.__mem);}catch(e){}
 }
 function exportData(){const b=new Blob([JSON.stringify(state)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=`週報データ_${todayISO()}.json`;a.click();URL.revokeObjectURL(a.href);}
-function importData(ev){const f=ev.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);const np=(d.projects||[]).length,nr=(d.reports||[]).length;
-  if(!confirm(`バックアップを読み込みます（物件・案件 ${np}件／週報 ${nr}件）。\n今あるデータは置き換わります。よろしいですか？`)){ev.target.value="";return;}
+function importData(ev){const f=ev.target.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);const np=(d.projects||[]).length,nr=(d.reports||[]).length;
+  if(!await ask(`バックアップを読み込みます（物件・案件 ${np}件／週報 ${nr}件）。\n今あるデータは置き換わります。よろしいですか？`)){ev.target.value="";return;}
   state={projects:d.projects||[],reports:d.reports||[]};normalizeState();save();renderHome();alert("復元しました。");}catch(e){alert("読み込めませんでした。正しいバックアップファイル（週報データ_〇〇.json）か確認してください。");}};r.readAsText(f);ev.target.value="";}
 function loadSample(){
   const wkPrev=weekKey(new Date(Date.now()-7*864e5));
@@ -2008,14 +2085,14 @@ let __updBusy=false;
 async function checkUpdate(){
   if(__updBusy||!/^https?:$/.test(location.protocol)||document.visibilityState!=="visible")return;
   const atHome=()=>document.getElementById("editor").style.display==="none";
-  if(!atHome())return;
+  if(!atHome()||(K&&(kDirty||kBusy)))return;
   __updBusy=true;
   try{
     const res=await fetch(location.pathname,{method:"HEAD",cache:"no-store"});
     const lm=res.ok&&res.headers.get("last-modified");
     if(lm&&Date.parse(lm)>Date.parse(document.lastModified)+1000&&atHome()){
       let tried=null;try{tried=sessionStorage.getItem("taiyo-upd");sessionStorage.setItem("taiyo-upd",lm);}catch(e){tried=lm;}
-      if(tried!==lm)location.replace(location.pathname+"?v="+Date.parse(lm));   // 同じ版で2回は読み込み直さない
+      if(tried!==lm)location.replace(location.pathname+"?v="+Date.parse(lm)+(K?"&kintone=1":""));   // 同じ版で2回は読み込み直さない
     }
   }catch(e){}
   __updBusy=false;
@@ -2023,7 +2100,7 @@ async function checkUpdate(){
 document.addEventListener("visibilitychange",checkUpdate);
 window.addEventListener("pageshow",checkUpdate);
 setInterval(checkUpdate,600000);
-(async()=>{await load();normalizeState();loadPhraseHist();renderHome();go("home");checkUpdate();})();
+(async()=>{await load();normalizeState();loadPhraseHist();renderHome();if(K)kResume(kUi0);else go("home");checkUpdate();})();
 </script>
 </body>
 </html>
