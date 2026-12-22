@@ -803,7 +803,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       <button onclick="loadSample()">サンプルを入れる</button>
     </div>
     <div class="hint" id="kHint" style="text-align:center;margin-top:8px">週報データはこの端末（ブラウザ）に保存されます。機種変更やデータ消去にそなえて、ときどき「バックアップ（保存）」で控えを取っておくと安心です。別の端末やデータを消したあとは「復元（読み込み）」で元に戻せます。</div>
-    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-12-22b（kintoneから開くと、どの端末でも続きが出る）</div>
+    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-12-23a（kintoneから開くと、どの端末でも続きが出る）</div>
   </div>
 
   <!-- EDITOR -->
@@ -1959,6 +1959,7 @@ async function save(now){
 /* ── kintone の中で開いたとき（?kintone=1）：保存先を kintone にする。どの端末でも自分の週報の続きが開く ── */
 const KORIGIN="https://taiyo1.cybozu.com";
 const K=window.parent!==window&&new URLSearchParams(location.search).has("kintone");
+const KONLY=/\.onrender\.com$/.test(location.hostname)&&!K;   // Render のアドレスは、kintone から開いたときだけ使える
 let kReady=false,kDirty=false,kBusy=false,kTimer=null,kSeq=0;const kWait={};
 function kAsk(op,o,tr){return new Promise((ok,no)=>{const id=++kSeq;const t=setTimeout(()=>{delete kWait[id];no({msg:"timeout"});},45000);kWait[id]=[ok,no,t];window.parent.postMessage({app:"taiyo-syuho",id,op,...(o||{})},KORIGIN,tr||[]);});}
 if(K)window.addEventListener("message",e=>{if(e.source!==window.parent||e.origin!==KORIGIN)return;const m=e.data;if(!m||m.app!=="taiyo-syuho"||!kWait[m.id])return;const w=kWait[m.id];delete kWait[m.id];clearTimeout(w[2]);m.ok?w[0](m.r||{}):w[1](m);});
@@ -2082,7 +2083,9 @@ window.matchMedia("(min-width:900px)").addEventListener("change",()=>{
 /* ── 新しい版が公開されたら自動で切り替える（入れ直し不要） ──
    開いた時・画面に戻った時・10分ごとに公開日時を確認し、ホーム画面にいる時だけ読み込み直す（入力中は切り替えない）。 */
 let __updBusy=false;
+let __etag="";
 async function checkUpdate(){
+  if(KONLY)return;
   if(__updBusy||!/^https?:$/.test(location.protocol)||document.visibilityState!=="visible")return;
   const atHome=()=>document.getElementById("editor").style.display==="none";
   if(!atHome()||(K&&(kDirty||kBusy)))return;
@@ -2090,6 +2093,8 @@ async function checkUpdate(){
   try{
     const res=await fetch(location.pathname,{method:"HEAD",cache:"no-store"});
     const lm=res.ok&&res.headers.get("last-modified");
+    const et=res.ok&&res.headers.get("etag");   // 公開日時が無い置き場所（Render）では、版の印が変わったかで見る
+    if(!lm&&et){if(!__etag)__etag=et;else if(et!==__etag&&atHome()){location.replace(location.pathname+"?v="+Date.now()+(K?"&kintone=1":""));}}
     if(lm&&Date.parse(lm)>Date.parse(document.lastModified)+1000&&atHome()){
       let tried=null;try{tried=sessionStorage.getItem("taiyo-upd");sessionStorage.setItem("taiyo-upd",lm);}catch(e){tried=lm;}
       if(tried!==lm)location.replace(location.pathname+"?v="+Date.parse(lm)+(K?"&kintone=1":""));   // 同じ版で2回は読み込み直さない
@@ -2100,7 +2105,8 @@ async function checkUpdate(){
 document.addEventListener("visibilitychange",checkUpdate);
 window.addEventListener("pageshow",checkUpdate);
 setInterval(checkUpdate,600000);
-(async()=>{await load();normalizeState();loadPhraseHist();renderHome();if(K)kResume(kUi0);else go("home");checkUpdate();})();
+(async()=>{if(KONLY){document.querySelectorAll(".fab").forEach(x=>x.remove());document.querySelector(".app").innerHTML='<div class="pad"><div class="grp" style="margin-top:24px"><div class="gh">kintoneから開いてください</div><p style="margin:0 0 14px">週報は、kintoneにログインした人だけが使えます。</p><a class="btn" style="display:block;text-align:center;text-decoration:none" href="'+KORIGIN+'/k/">kintoneを開く</a></div></div>';return;}
+  await load();normalizeState();loadPhraseHist();renderHome();if(K)kResume(kUi0);else go("home");checkUpdate();})();
 </script>
 </body>
 </html>
