@@ -7,7 +7,7 @@
   "use strict";
   var SITE = "https://taiyo-syuho.onrender.com/";   // ← 週報アプリの置き場所（Render のアドレス）。変わったらここだけ直す
   var ORIGIN = new URL(SITE).origin, PAGE = SITE + "?kintone=1", VIEW = "週報";
-  var frame = null, appId = null, me = null, rec = null, chain = Promise.resolve();
+  var frame = null, appId = null, me = null, rec = null, mobile = false, chain = Promise.resolve();
   var url = function (p) { return kintone.api.url("/k/v1/" + p, true); };
   var api = function (p, m, b) { return kintone.api(url(p), m, b); };
   var v = function (x) { return { value: x }; };
@@ -48,7 +48,8 @@
     check: function () { return api("records", "GET", { app: appId, fields: ["$id", "$revision"], query: "ukey = " + q("w:" + me.code) + " limit 1" }).then(function (r) {
       var n = r.records[0]; if (!n || (rec && rec.rev === n.$revision.value)) return { same: true }; return read().then(function (s) { return { state: s }; }); }); },
     save: function (m) { return upload("週報データ.json", new Blob([m.json], { type: "application/json" })).then(function (k) { return write({ data: v([{ fileKey: k }]) }); }).then(function () { return plan(m.days, m.today); }).then(function () { return {}; }); },
-    pdf: function (m) { return upload(m.name, new Blob([m.buf], { type: "application/pdf" })).then(function (k) { return write({ pdf: v([{ fileKey: k }]) }); }).then(function () { return {}; }); }
+    pdf: function (m) { return upload(m.name, new Blob([m.buf], { type: "application/pdf" })).then(function (k) { return write({ pdf: v([{ fileKey: k }]) }); }).then(function () { return {}; }); },
+    open: function () { if (rec) setTimeout(function () { location.href = mobile ? "/k/m/" + appId + "/show?record=" + rec.id : "/k/" + appId + "/show#record=" + rec.id; }, 50); return Promise.resolve({}); }
   };
   window.addEventListener("message", function (e) {
     if (!frame || e.source !== frame.contentWindow || e.origin !== ORIGIN) return;
@@ -59,7 +60,7 @@
   kintone.events.on(["app.record.index.show", "mobile.app.record.index.show"], function (event) {
     var box = document.getElementById("taiyo-syuho");
     if (event.viewName !== VIEW || !box || box.firstChild) return event;
-    appId = event.appId || (kintone.app.getId() || kintone.mobile.app.getId()); me = kintone.getLoginUser();
+    appId = event.appId || (kintone.app.getId() || kintone.mobile.app.getId()); me = kintone.getLoginUser(); mobile = String(event.type || "").indexOf("mobile.") === 0;
     frame = document.createElement("iframe"); frame.title = "週報"; frame.allow = "web-share; clipboard-write";
     frame.style.cssText = "display:block;width:100%;border:0;background:#F7F8FB";
     var fit = function () { frame.style.height = Math.max(520, window.innerHeight - Math.max(0, box.getBoundingClientRect().top + window.scrollY) - 8) + "px"; };

@@ -1841,7 +1841,7 @@ function sharePDF(){
     Promise.race([buildReportPDFBlob(),new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),TIMEOUT))]).then(blob=>{
       if(btn){btn.disabled=false;btn.textContent=o;}
       if(!blob)return;
-      window.__lastPDF={blob};if(K)kPdf(blob);
+      window.__lastPDF={blob};if(K){kPdfDone(blob);return;}
       const fname=(cur?pdfBaseName(cur):"週報")+".pdf";
       try{
         const file=new File([blob],fname,{type:"application/pdf"});
@@ -2012,9 +2012,18 @@ async function kFlush(){
     kErr("まだkintoneに保存できていません。通信を確認してください（自動でもう一度保存します）。");clearTimeout(kTimer);kTimer=setTimeout(kFlush,10000);}
   kBusy=false;if(kDirty&&document.getElementById("kErr").hidden)kSave();
 }
+async function kPdfDone(blob){
+  const kept=await kPdf(blob),name=pdfBaseName(cur)+".pdf";let file=null;
+  try{const f=new File([blob],name,{type:"application/pdf"});if(navigator.canShare&&navigator.canShare({files:[f]})&&navigator.share)file=f;}catch(e){}
+  if(!kept&&!file)return;
+  const bs=[];if(file)bs.push(["LINE WORKSなどに送る","share"]);if(kept)bs.push(["kintoneに残したPDFを開く","open"]);bs.push(["閉じる",""]);
+  const a=await kDialog(kept?"PDFができました。kintoneにも残してあります。":"PDFができました。",bs);
+  if(a==="share"){try{await navigator.share({files:[file],title:name});}catch(e){if(!(e&&e.name==="AbortError"))alert(kept?"この画面からは送れませんでした。「kintoneに残したPDFを開く」から送ってください。":"この画面からは送れませんでした。ブラウザで開いてお試しください。");}}
+  if(a==="open")kAsk("open").catch(()=>kErr("kintoneのPDFを開けませんでした。"));
+}
 async function kPdf(blob){
   const x=state.reports.find(q=>cur&&q.projectId===cur.projectId&&q.week===cur.week);if(x){x.finalized=true;cur.finalized=true;}save(true);
-  try{const buf=await blob.arrayBuffer();await kAsk("pdf",{name:pdfBaseName(cur)+".pdf",buf},[buf]);saveToast("kintoneにもPDFを残しました",2500);}catch(e){kErr("PDFをkintoneに残せませんでした。もう一度PDFにしてください。");}
+  try{const buf=await blob.arrayBuffer();await kAsk("pdf",{name:pdfBaseName(cur)+".pdf",buf},[buf]);saveToast("kintoneにもPDFを残しました",2500);return true;}catch(e){kErr("PDFをkintoneに残せませんでした。もう一度PDFにしてください。");return false;}
 }
 async function kCheck(){   // 画面に戻ったとき、ほかの端末で書いた続きに切り替える（この画面に未保存があるときはしない）
   const free=()=>document.visibilityState==="visible"&&kReady&&!kDirty&&!kBusy&&!__saveTO&&document.getElementById("preview").style.display==="none"&&!window.__pdfBuilding;
