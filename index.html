@@ -795,7 +795,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       <button onclick="loadSample()">サンプルを入れる</button>
     </div>
     <div class="hint" style="text-align:center;margin-top:8px">週報データはこの端末（ブラウザ）に保存されます。機種変更やデータ消去にそなえて、ときどき「バックアップ（保存）」で控えを取っておくと安心です。別の端末やデータを消したあとは「復元（読み込み）」で元に戻せます。</div>
-    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-11-30f（保存できない時に警告・よく使う言葉を学習してタップ入力）</div>
+    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-12-22a（新しい版に自動で切り替わる・前回えらんだ部署で始まる）</div>
   </div>
 
   <!-- EDITOR -->
@@ -1155,7 +1155,12 @@ function openProject(pid){
   setMode(cur.mode);loadEditor();step=0;go("editor");showStep();
   document.getElementById("typeBox").style.display="none";document.getElementById("typeBoxP").style.display="none";
 }
-function newReport(){cur=emptyReport("genba");setMode("genba");loadEditor();step=0;go("editor");showStep();
+/* 前回えらんだ部署（工事部／営業部）を覚えて、新しい週報の最初の選択にする */
+const DEPTKEY="taiyo-dept-v1";
+function lastDept(){let m=null;try{m=localStorage.getItem(DEPTKEY);}catch(e){}
+  if(m!=="plan"&&m!=="genba"){const l=(state.reports||[]).find(x=>x.name!=="●●●大規模修繕工事");m=l?l.mode:"genba";}
+  return m==="plan"?"plan":"genba";}
+function newReport(){const m=lastDept();cur=emptyReport(m);setMode(m);loadEditor();step=0;go("editor");showStep();
   document.getElementById("typeBox").style.display="";document.getElementById("typeBoxP").style.display="";}
 function delProject(id){
   const p=state.projects.find(x=>x.id===id);
@@ -1649,7 +1654,7 @@ function updateAutoRates(){
   if(k){if(hasAdj&&isFinite(B1)&&isFinite(B2)){const kz=(B1-B2)/adj*100;k.value=(kz>=0?"+":"")+kz.toFixed(1);}else k.value="";}
 }
 function collect(){
-  const c=cur;c.mode=curMode;
+  const c=cur;c.mode=curMode;try{localStorage.setItem(DEPTKEY,curMode);}catch(e){}
   if(curMode==="genba"){
     c.name=val("fName").trim();c.kokiStart=val("fKokiStart");c.kokiEnd=val("fKokiEnd");c.deki=val("fDeki");
     c.contract=moneyDigits(val("fContract"));c.budget01=moneyDigits(val("fBudget01"));c.budget02=moneyDigits(val("fBudget02"));c.zougen=moneyDigits(val("fZougen"));
@@ -1997,7 +2002,28 @@ function normalizeState(){
 window.matchMedia("(min-width:900px)").addEventListener("change",()=>{
   if(cur&&document.getElementById("editor").style.display!=="none"){collect();showStep();}
 });
-(async()=>{await load();normalizeState();loadPhraseHist();renderHome();go("home");})();
+/* ── 新しい版が公開されたら自動で切り替える（入れ直し不要） ──
+   開いた時・画面に戻った時・10分ごとに公開日時を確認し、ホーム画面にいる時だけ読み込み直す（入力中は切り替えない）。 */
+let __updBusy=false;
+async function checkUpdate(){
+  if(__updBusy||!/^https?:$/.test(location.protocol)||document.visibilityState!=="visible")return;
+  const atHome=()=>document.getElementById("editor").style.display==="none";
+  if(!atHome())return;
+  __updBusy=true;
+  try{
+    const res=await fetch(location.pathname,{method:"HEAD",cache:"no-store"});
+    const lm=res.ok&&res.headers.get("last-modified");
+    if(lm&&Date.parse(lm)>Date.parse(document.lastModified)+1000&&atHome()){
+      let tried=null;try{tried=sessionStorage.getItem("taiyo-upd");sessionStorage.setItem("taiyo-upd",lm);}catch(e){tried=lm;}
+      if(tried!==lm)location.replace(location.pathname+"?v="+Date.parse(lm));   // 同じ版で2回は読み込み直さない
+    }
+  }catch(e){}
+  __updBusy=false;
+}
+document.addEventListener("visibilitychange",checkUpdate);
+window.addEventListener("pageshow",checkUpdate);
+setInterval(checkUpdate,600000);
+(async()=>{await load();normalizeState();loadPhraseHist();renderHome();go("home");checkUpdate();})();
 </script>
 </body>
 </html>
