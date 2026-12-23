@@ -1,0 +1,19 @@
+# 週報アプリを Render の「静的サイト」で出す設定（眠らない・データは持たない）
+# kintone の画面の中でだけ表示できるようにしている
+services:
+  - type: web
+    runtime: static
+    name: taiyo-syuho
+    branch: main
+    buildCommand: "mkdir -p public && cp index.html public/"
+    staticPublishPath: ./public
+    headers:
+      - path: /*
+        name: Content-Security-Policy
+        value: "frame-ancestors https://taiyo1.cybozu.com"
+      - path: /*
+        name: Cache-Control
+        value: no-cache
+      - path: /*
+        name: X-Robots-Tag
+        value: noindex, nofollow

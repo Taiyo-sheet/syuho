@@ -803,7 +803,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       <button onclick="loadSample()">サンプルを入れる</button>
     </div>
     <div class="hint" id="kHint" style="text-align:center;margin-top:8px">週報データはこの端末（ブラウザ）に保存されます。機種変更やデータ消去にそなえて、ときどき「バックアップ（保存）」で控えを取っておくと安心です。別の端末やデータを消したあとは「復元（読み込み）」で元に戻せます。</div>
-    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-12-22b（kintoneから開くと、どの端末でも続きが出る）</div>
+    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-12-23a（kintoneから開くと、どの端末でも続きが出る）</div>
   </div>
 
   <!-- EDITOR -->
@@ -1841,7 +1841,7 @@ function sharePDF(){
     Promise.race([buildReportPDFBlob(),new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),TIMEOUT))]).then(blob=>{
       if(btn){btn.disabled=false;btn.textContent=o;}
       if(!blob)return;
-      window.__lastPDF={blob};if(K)kPdf(blob);
+      window.__lastPDF={blob};if(K){kPdfDone(blob);return;}
       const fname=(cur?pdfBaseName(cur):"週報")+".pdf";
       try{
         const file=new File([blob],fname,{type:"application/pdf"});
@@ -1959,6 +1959,7 @@ async function save(now){
 /* ── kintone の中で開いたとき（?kintone=1）：保存先を kintone にする。どの端末でも自分の週報の続きが開く ── */
 const KORIGIN="https://taiyo1.cybozu.com";
 const K=window.parent!==window&&new URLSearchParams(location.search).has("kintone");
+const KONLY=/\.onrender\.com$/.test(location.hostname)&&!K;   // Render のアドレスは、kintone から開いたときだけ使える
 let kReady=false,kDirty=false,kBusy=false,kTimer=null,kSeq=0;const kWait={};
 function kAsk(op,o,tr){return new Promise((ok,no)=>{const id=++kSeq;const t=setTimeout(()=>{delete kWait[id];no({msg:"timeout"});},45000);kWait[id]=[ok,no,t];window.parent.postMessage({app:"taiyo-syuho",id,op,...(o||{})},KORIGIN,tr||[]);});}
 if(K)window.addEventListener("message",e=>{if(e.source!==window.parent||e.origin!==KORIGIN)return;const m=e.data;if(!m||m.app!=="taiyo-syuho"||!kWait[m.id])return;const w=kWait[m.id];delete kWait[m.id];clearTimeout(w[2]);m.ok?w[0](m.r||{}):w[1](m);});
@@ -2011,9 +2012,18 @@ async function kFlush(){
     kErr("まだkintoneに保存できていません。通信を確認してください（自動でもう一度保存します）。");clearTimeout(kTimer);kTimer=setTimeout(kFlush,10000);}
   kBusy=false;if(kDirty&&document.getElementById("kErr").hidden)kSave();
 }
+async function kPdfDone(blob){
+  const kept=await kPdf(blob),name=pdfBaseName(cur)+".pdf";let file=null;
+  try{const f=new File([blob],name,{type:"application/pdf"});if(navigator.canShare&&navigator.canShare({files:[f]})&&navigator.share)file=f;}catch(e){}
+  if(!kept&&!file)return;
+  const bs=[];if(file)bs.push(["LINE WORKSなどに送る","share"]);if(kept)bs.push(["kintoneに残したPDFを開く","open"]);bs.push(["閉じる",""]);
+  const a=await kDialog(kept?"PDFができました。kintoneにも残してあります。":"PDFができました。",bs);
+  if(a==="share"){try{await navigator.share({files:[file],title:name});}catch(e){if(!(e&&e.name==="AbortError"))alert(kept?"この画面からは送れませんでした。「kintoneに残したPDFを開く」から送ってください。":"この画面からは送れませんでした。ブラウザで開いてお試しください。");}}
+  if(a==="open")kAsk("open").catch(()=>kErr("kintoneのPDFを開けませんでした。"));
+}
 async function kPdf(blob){
   const x=state.reports.find(q=>cur&&q.projectId===cur.projectId&&q.week===cur.week);if(x){x.finalized=true;cur.finalized=true;}save(true);
-  try{const buf=await blob.arrayBuffer();await kAsk("pdf",{name:pdfBaseName(cur)+".pdf",buf},[buf]);saveToast("kintoneにもPDFを残しました",2500);}catch(e){kErr("PDFをkintoneに残せませんでした。もう一度PDFにしてください。");}
+  try{const buf=await blob.arrayBuffer();await kAsk("pdf",{name:pdfBaseName(cur)+".pdf",buf},[buf]);saveToast("kintoneにもPDFを残しました",2500);return true;}catch(e){kErr("PDFをkintoneに残せませんでした。もう一度PDFにしてください。");return false;}
 }
 async function kCheck(){   // 画面に戻ったとき、ほかの端末で書いた続きに切り替える（この画面に未保存があるときはしない）
   const free=()=>document.visibilityState==="visible"&&kReady&&!kDirty&&!kBusy&&!__saveTO&&document.getElementById("preview").style.display==="none"&&!window.__pdfBuilding;
@@ -2082,7 +2092,9 @@ window.matchMedia("(min-width:900px)").addEventListener("change",()=>{
 /* ── 新しい版が公開されたら自動で切り替える（入れ直し不要） ──
    開いた時・画面に戻った時・10分ごとに公開日時を確認し、ホーム画面にいる時だけ読み込み直す（入力中は切り替えない）。 */
 let __updBusy=false;
+let __etag="";
 async function checkUpdate(){
+  if(KONLY)return;
   if(__updBusy||!/^https?:$/.test(location.protocol)||document.visibilityState!=="visible")return;
   const atHome=()=>document.getElementById("editor").style.display==="none";
   if(!atHome()||(K&&(kDirty||kBusy)))return;
@@ -2090,6 +2102,8 @@ async function checkUpdate(){
   try{
     const res=await fetch(location.pathname,{method:"HEAD",cache:"no-store"});
     const lm=res.ok&&res.headers.get("last-modified");
+    const et=res.ok&&res.headers.get("etag");   // 公開日時が無い置き場所（Render）では、版の印が変わったかで見る
+    if(!lm&&et){if(!__etag)__etag=et;else if(et!==__etag&&atHome()){location.replace(location.pathname+"?v="+Date.now()+(K?"&kintone=1":""));}}
     if(lm&&Date.parse(lm)>Date.parse(document.lastModified)+1000&&atHome()){
       let tried=null;try{tried=sessionStorage.getItem("taiyo-upd");sessionStorage.setItem("taiyo-upd",lm);}catch(e){tried=lm;}
       if(tried!==lm)location.replace(location.pathname+"?v="+Date.parse(lm)+(K?"&kintone=1":""));   // 同じ版で2回は読み込み直さない
@@ -2100,7 +2114,8 @@ async function checkUpdate(){
 document.addEventListener("visibilitychange",checkUpdate);
 window.addEventListener("pageshow",checkUpdate);
 setInterval(checkUpdate,600000);
-(async()=>{await load();normalizeState();loadPhraseHist();renderHome();if(K)kResume(kUi0);else go("home");checkUpdate();})();
+(async()=>{if(KONLY){document.querySelectorAll(".fab").forEach(x=>x.remove());document.querySelector(".app").innerHTML='<div class="pad"><div class="grp" style="margin-top:24px"><div class="gh">kintoneから開いてください</div><p style="margin:0 0 14px">週報は、kintoneにログインした人だけが使えます。</p><a class="btn" style="display:block;text-align:center;text-decoration:none" href="'+KORIGIN+'/k/">kintoneを開く</a></div></div>';return;}
+  await load();normalizeState();loadPhraseHist();renderHome();if(K)kResume(kUi0);else go("home");checkUpdate();})();
 </script>
 </body>
 </html>
