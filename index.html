@@ -25,7 +25,7 @@
   html,body{overflow-x:hidden}
   body{background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.7;font-size:16px;-webkit-text-size-adjust:100%;line-break:strict;overflow-wrap:break-word}
   textarea,.sec2 p,.cl2,.dl2,.pv,.ai-out,.hero-s,.hint,label,.pm{word-break:auto-phrase}
-  .app{max-width:560px;margin:0 auto;min-height:100vh;padding-bottom:110px;overflow-x:hidden}
+  .app{max-width:560px;margin:0 auto;min-height:100vh;padding-bottom:140px;overflow-x:hidden}
   .bar{position:sticky;top:0;z-index:20;background:var(--header);color:#fff;height:52px;padding:0 14px;display:flex;align-items:center;gap:10px;box-shadow:0 2px 5px rgba(16,35,63,.2)}
   .bar .titlewrap{display:flex;flex-direction:column;justify-content:center;line-height:1.1;min-width:0}
   .bar .corp{font-size:11px;font-weight:700;color:#7FD3F2;letter-spacing:.02em}   /* 会社名：小さく水色で上に */
@@ -263,6 +263,9 @@
   .sheet-photos figcaption{font-size:12px;color:var(--muted);margin-top:4px}
 
   .fab{position:fixed;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;padding:10px 14px 18px;background:transparent;z-index:15}
+  .savest{text-align:center;margin-bottom:7px;pointer-events:none}
+  .savest span{display:inline-block;background:#fff;color:var(--navy);border:1px solid var(--line);border-radius:14px;padding:3px 13px;font-size:13px;font-weight:700;line-height:1.5}
+  .savest span.warn{color:#B42318;border-color:#B42318}
   .fab .rowbtn{display:flex;gap:12px}
   .fab .rowbtn .btn.nav{flex:0 0 34%}
   .fab .rowbtn .btn.go{flex:1}
@@ -307,7 +310,7 @@
     body.wideedit .fab{max-width:1180px}
     /* 左：入力（ここだけスクロール）／右：PDFプレビュー（固定）。ページ自体はスクロールさせず、各ペインが独立してスクロール */
     body.wideedit #editor{display:flex;gap:20px;align-items:stretch;height:calc(100vh - 52px);overflow:hidden}
-    body.wideedit #editor>.pad{flex:0 0 clamp(460px,48%,640px);min-width:0;height:100%;overflow-y:auto;padding-bottom:96px}
+    body.wideedit #editor>.pad{flex:0 0 clamp(460px,48%,640px);min-width:0;height:100%;overflow-y:auto;padding-bottom:128px}
     body.wideedit #livePreview{display:block;flex:1 1 auto;height:100%;overflow-y:auto;
       background:#EEF1F6;border:1px solid var(--line);border-radius:10px;padding:14px 14px 96px}
     body.wideedit #livePreview .livebox{margin:0 auto;background:#fff;box-shadow:0 2px 10px rgba(16,35,63,.12);flex:none}
@@ -803,7 +806,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       <button onclick="loadSample()">サンプルを入れる</button>
     </div>
     <div class="hint" id="kHint" style="text-align:center;margin-top:8px">週報データはこの端末（ブラウザ）に保存されます。機種変更やデータ消去にそなえて、ときどき「バックアップ（保存）」で控えを取っておくと安心です。別の端末やデータを消したあとは「復元（読み込み）」で元に戻せます。</div>
-    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-12-23b（kintoneから開くと、どの端末でも続きが出る）</div>
+    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-12-23c（kintoneから開くと、どの端末でも続きが出る）</div>
   </div>
 
   <!-- EDITOR -->
@@ -910,7 +913,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         </div>
         <div class="grp">
           <div class="gh">下書きの名前（複数の下書きを分けて保存できます）</div>
-          <input id="tsDraftName" placeholder="例：11月4週、提出用（空欄のままでもOK）" oninput="scheduleSave()">
+          <input id="tsDraftName" placeholder="例：11月4週、提出用（空欄のままでもOK）">
           <div class="hint">名前を変えると別の下書きとして保存され、ホームに分かれて並びます。空欄のときは通常の1件として保存されます。</div>
         </div>
         <div class="grp">
@@ -973,9 +976,8 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 
 <!-- 下部の操作 -->
 <div class="fab" id="fabHome"><button class="btn" onclick="newReport()">＋ 新しい週報をつくる</button></div>
-<div class="fab" id="fabEdit" style="display:none"><div class="rowbtn three">
+<div class="fab" id="fabEdit" style="display:none"><div class="savest"><span id="saveSt" role="status"></span></div><div class="rowbtn three">
   <button class="btn nav mobonly" onclick="prevStep()">もどる</button>
-  <button class="btn nav" onclick="draftSave()">仮保存</button>
   <button class="btn go mobonly" id="nextBtn" onclick="nextStep()">次へ →</button>
   <button class="btn nav wideonly" onclick="go('home')">ホーム</button>
   <button class="btn go wideonly" onclick="finishPC()">できた → PDF</button>
@@ -1039,13 +1041,19 @@ const blankDays=()=>DAYS.map((d,i)=>({d,text:"",off:i===0}));
 const defChecks=()=>CHECK_DEF.map(p=>({phase:p.phase,hasDate:p.hasDate,addLabel:p.addLabel||"",items:p.items.map(a=>({name:a[0],note:a[1],date:"",date2:"",done:false,done2:false,custom:false}))}));
 function ag(el){if(!el)return;el.style.height="auto";el.style.height=(el.scrollHeight+2)+"px";}
 let __saveTO=null;
-function scheduleSave(){if(__saveTO)clearTimeout(__saveTO);__saveTO=setTimeout(doAutoSave,700);}
-let __lastToast=0;
-function doAutoSave(){__saveTO=null;try{if(cur&&persist()){const now=Date.now();if(now-__lastToast>4000){__lastToast=now;saveToast("自動保存しました");}}}catch(e){}}
+function scheduleSave(){if(__saveTO)clearTimeout(__saveTO);__saveTO=setTimeout(doAutoSave,700);saveSt("保存中…");}
+// 編集画面の下に、保存の様子を出す（自動保存なので保存ボタンはない）
+function saveSt(t,warn){const e=document.getElementById("saveSt");if(!e)return;e.textContent=t;e.classList.toggle("warn",!!warn);}
+const NEEDNAME="物件名を入れると保存されます";
+function saveStNow(){if(curMode==="genba"&&!val("fName").trim())saveSt(NEEDNAME,true);else if(!__saveTO)saveSt("自動で保存されます");}
+const savedName=()=>{const p=cur&&state.projects.find(x=>x.id===cur.projectId);return p&&p.name!=="営業部 週報"?p.name:"";};
+function doAutoSave(now){clearTimeout(__saveTO);__saveTO=null;try{if(!cur)return;
+  const a=document.activeElement;if(now!==true&&a&&(a.id==="fName"||a.id==="tsDraftName")&&a.value.trim()!==savedName()){__saveTO=setTimeout(doAutoSave,700);return;}   // 名前を打っている途中は待つ
+  if(!persist())saveSt(NEEDNAME,true);else if(K&&!kReady)saveSt("まだ保存できていません",true);}catch(e){saveSt("まだ保存できていません",true);}}
 function saveToast(msg,ms,warn){let t=document.getElementById("saveToast");if(!t){t=document.createElement("div");t.id="saveToast";t.className="savetoast";document.body.appendChild(t);}t.textContent=msg;t.classList.toggle("warn",!!warn);t.classList.add("show");clearTimeout(t.__to);t.__to=setTimeout(()=>t.classList.remove("show"),ms||1400);}
 // 保存できなかった時の警告（連打を避けるため間隔をあける）
 let __lastSaveWarn=0;
-function warnSaveFailed(){const now=Date.now();if(now-__lastSaveWarn<8000)return;__lastSaveWarn=now;
+function warnSaveFailed(){saveSt("保存できませんでした",true);const now=Date.now();if(now-__lastSaveWarn<8000)return;__lastSaveWarn=now;
   saveToast("⚠️ 保存できませんでした。写真を減らすか、ホームの「バックアップ（保存）」で控えを取ってください。",6500,true);}
 
 /* ── よく使う言葉を覚える（学習）＋タップで入力 ── この端末に入力履歴を記録し、よく使う順にチップで提案する（AIサーバー不要・オフライン） */
@@ -1072,14 +1080,6 @@ function insertChip(text){
   if(!el){saveToast("入力する曜日の欄をタップしてから押してください");return;}
   const v=el.value.replace(/\s+$/,"");el.value=v?v+"\n"+text:text;
   el.dispatchEvent(new Event("input",{bubbles:true}));el.focus();ag(el);lastField=el;}
-// 入力途中の仮保存：今の内容を下書きとして保存（提出済にはしない）。あとで「ホーム」から続きを入力できる
-function draftSave(){
-  if(!cur)return;
-  if(!persist()){alert(curMode==="genba"?"物件名を入れてください。":"氏名・部署を入れてください。");return;}
-  recordPhrases(cur);   // よく使う言葉を学習
-  if(K)save(true);
-  saveToast("仮保存しました（下書き）");
-}
 function agAll(){document.querySelectorAll("#editor textarea").forEach(ag);}
 
 function go(s){
@@ -1193,7 +1193,7 @@ function setMode(m){
 }
 
 function isWide(){return window.matchMedia("(min-width:900px)").matches;}
-function showStep(){kUi();
+function showStep(){kUi();setTimeout(saveStNow,0);
   if(isWide()){showAllSteps();return;}          // PC：全項目を1画面で表示
   document.body.classList.remove("wideedit");
   const seq=STEPS[curMode];if(step>=seq.length)step=seq.length-1;if(step<0)step=0;
@@ -1599,7 +1599,7 @@ function renderPhotos(){
     +`<button class="addph" onclick="document.getElementById('photoInput').click()"><span class="ic">＋</span>写真をとる／えらぶ</button>`;
   scheduleLive();
 }
-function onPhotos(ev){[...ev.target.files].forEach(f=>compress(f,d=>{cur.photos.push({data:d,cap:""});renderPhotos();}));ev.target.value="";}
+function onPhotos(ev){[...ev.target.files].forEach(f=>compress(f,d=>{cur.photos.push({data:d,cap:""});renderPhotos();scheduleSave();}));ev.target.value="";}
 function compress(file,cb){const r=new FileReader();r.onload=()=>{const img=new Image();img.onload=()=>{
   const max=1200;let w=img.width,h=img.height;if(w>h&&w>max){h=h*max/w;w=max;}else if(h>max){w=w*max/h;h=max;}
   const cv=document.createElement("canvas");cv.width=w;cv.height=h;cv.getContext("2d").drawImage(img,0,0,w,h);
@@ -1629,7 +1629,7 @@ function toggleMic(){
   if(mic)mic.classList.add("rec");
   const done=()=>{window.__rec=null;if(mic)mic.classList.remove("rec");if(window.__micTO){clearTimeout(window.__micTO);window.__micTO=null;}};
   window.__micTO=setTimeout(()=>{try{rec.stop();}catch(e){}done();},12000);
-  rec.onresult=e=>{const t=[...e.results].map(r=>r[0].transcript).join("");insertText(lastField,t);};
+  rec.onresult=e=>{const t=[...e.results].map(r=>r[0].transcript).join("");insertText(lastField,t);scheduleSave();};
   rec.onend=done;
   rec.onerror=e=>{done();const er=e&&e.error;if(er==="not-allowed"||er==="service-not-allowed"){micMsg(note,"マイクの使用が許可されていません。ブラウザの設定でマイクを許可するか、<b>キーボードの🎤</b>をお使いください。");}else if(er&&er!=="aborted"&&er!=="no-speech"){micMsg(note,"この画面では音声が使えないようです。<b>キーボードの🎤</b>をお使いください。");}};
   try{rec.start();}catch(e){done();micMsg(note,"音声を開始できませんでした。<b>キーボードの🎤</b>をお使いください。");}
@@ -1950,7 +1950,7 @@ async function save(now){
   try{if(window.storage&&window.storage.set){await window.storage.set(KEY,data,false);storeOk=true;}}catch(e){}  // 対応環境では併用
   try{window.__mem=data;}catch(e){}                              // 最終フォールバック（同一セッション内）
   // 端末に確実に残せる保存先（localStorage / 対応ストレージ）が両方失敗＝写真の入れ過ぎ等で容量超過の可能性。黙って消えないよう警告する。
-  if(!lsOk&&!storeOk)warnSaveFailed();
+  if(!lsOk&&!storeOk)warnSaveFailed();else saveSt("保存しました");
 }
 /* ── kintone の中で開いたとき（?kintone=1）：保存先を kintone にする。どの端末でも自分の週報の続きが開く ── */
 const KORIGIN="https://taiyo1.cybozu.com";
@@ -1959,7 +1959,7 @@ const KONLY=/\.onrender\.com$/.test(location.hostname)&&!K;   // Render のア�
 let kReady=false,kDirty=false,kBusy=false,kTimer=null,kSeq=0;const kWait={};
 function kAsk(op,o,tr){return new Promise((ok,no)=>{const id=++kSeq;const t=setTimeout(()=>{delete kWait[id];no({msg:"timeout"});},45000);kWait[id]=[ok,no,t];window.parent.postMessage({app:"taiyo-syuho",id,op,...(o||{})},KORIGIN,tr||[]);});}
 if(K)window.addEventListener("message",e=>{if(e.source!==window.parent||e.origin!==KORIGIN)return;const m=e.data;if(!m||m.app!=="taiyo-syuho"||!kWait[m.id])return;const w=kWait[m.id];delete kWait[m.id];clearTimeout(w[2]);m.ok?w[0](m.r||{}):w[1](m);});
-const kErr=t=>{const e=document.getElementById("kErr");e.textContent=t||"";e.hidden=!t;};
+const kErr=t=>{if(t)saveSt("まだ保存できていません",true);const e=document.getElementById("kErr");e.textContent=t||"";e.hidden=!t;};
 function kDialog(m,bs){return new Promise(ok=>{const d=document.createElement("div");d.className="k-dlg";d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");const b=document.createElement("div");b.textContent=m;
   bs.forEach(([t,v],i)=>{const x=document.createElement("button");x.textContent=t;if(!i)x.className="go";x.onclick=()=>{d.remove();ok(v);};b.append(x);});d.append(b);document.body.append(d);b.querySelector("button").focus();});}
 const ask=async m=>K?kDialog(m,[["はい",true],["やめる",false]]):confirm(m);
@@ -1972,7 +1972,14 @@ function kResume(ui){kUiOff=true;try{
     if(ui&&ui.week===weekKey()&&state.reports.some(x=>x.projectId===ui.pid&&x.week===ui.week)){openProject(ui.pid);step=Math.min(ui.step||0,STEPS[curMode].length-1);showStep();}
     else{cur=null;go("home");}
   }finally{kUiOff=false;}}
-if(K)document.addEventListener("input",e=>{if(e.target.closest&&e.target.closest("#editor"))scheduleSave();});
+// 編集画面で触ったら自動で保存する。物件名・下書きの名前は、打っている途中の名前で別の週報ができないよう、欄を離れたときに保存する
+["input","change","click"].forEach(ev=>document.addEventListener(ev,e=>{const t=e.target;if(!cur||!t.closest||!t.closest("#editor"))return;
+  if(ev==="input"&&(t.id==="fName"||t.id==="tsDraftName"))return;
+  if(ev==="click"&&(!t.closest("button")||t.closest(".pick")))return;
+  scheduleSave();}));
+// 画面を閉じる・ほかのアプリに移るときは、待たずに保存する
+const saveNow=()=>{if(__saveTO)doAutoSave(true);if(K&&kDirty){clearTimeout(kTimer);kFlush();}};
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")saveNow();});window.addEventListener("pagehide",saveNow);
 let kUi0=null,kLast="";
 function kUse(s){kUi0=(s&&s.ui)||null;state={projects:(s&&s.projects)||[],reports:(s&&s.reports)||[]};normalizeState();kLast="";}
 async function kLoad(){
@@ -2006,6 +2013,7 @@ async function kFlush(){
       else{try{await kAsk("init");}catch(x){}kLast="";kSave(true);}
       return;}
     kErr("まだkintoneに保存できていません。通信を確認してください（自動でもう一度保存します）。");clearTimeout(kTimer);kTimer=setTimeout(kFlush,10000);}
+  if(!kDirty&&!__saveTO)saveSt("保存しました");
   kBusy=false;if(kDirty&&document.getElementById("kErr").hidden)kSave();
 }
 async function kPdfDone(blob){
