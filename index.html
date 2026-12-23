@@ -803,7 +803,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       <button onclick="loadSample()">サンプルを入れる</button>
     </div>
     <div class="hint" id="kHint" style="text-align:center;margin-top:8px">週報データはこの端末（ブラウザ）に保存されます。機種変更やデータ消去にそなえて、ときどき「バックアップ（保存）」で控えを取っておくと安心です。別の端末やデータを消したあとは「復元（読み込み）」で元に戻せます。</div>
-    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-12-23a（kintoneから開くと、どの端末でも続きが出る）</div>
+    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-12-23b（kintoneから開くと、どの端末でも続きが出る）</div>
   </div>
 
   <!-- EDITOR -->
@@ -1020,13 +1020,10 @@ function weekKey(d){const t=d?new Date(d):new Date();t.setHours(0,0,0,0);const d
 function weekLabel(){const t=new Date();const day=(t.getDay()+6)%7;const mon=new Date(t);mon.setDate(t.getDate()-day);const sun=new Date(mon);sun.setDate(mon.getDate()+6);const f=d=>`${d.getMonth()+1}/${d.getDate()}`;return `${f(mon)}–${f(sun)}`;}
 const todayISO=()=>toLocalISO(new Date());
 function weekSpan(weekISO){if(!weekISO)return"";const mon=parseISO(weekISO);const sun=new Date(mon);sun.setDate(mon.getDate()+6);const f=d=>`${d.getMonth()+1}/${d.getDate()}`;return `${f(mon)}〜${f(sun)}`;}
-function pdfBaseName(c){const d=c.date||todayISO();const clean=s=>s.replace(/[\\\/:*?"<>|\s]/g,"");
-  if(c.mode==="plan"){const who=((c.tsName||"").trim())||"名前なし";return clean(`週報_${d}_${who}`);}
-  const who=((c.tanto||"").trim())||"名前なし";const ymd=d.replace(/-/g,"");const name=((c.name||"").trim())||"物件名なし";return clean(`週報_${who}_${ymd}_${name}`);}
-// パソコンのダウンロードはブラウザが日本語ファイル名を落としてしまう（download.pdfになる）ため、英字＋日付で確実に名前を付ける（名前に英字があれば併記）
-function pdfDownloadName(c){const toAscii=s=>(s||"").replace(/[^\x20-\x7E]/g,"").replace(/[\\\/:*?"<>|]+/g,"").replace(/\s+/g,"");const d=c.date||todayISO();
-  if(c.mode==="plan"){const a=toAscii(c.tsName);return `eigyo_${d}${a?"_"+a:""}.pdf`;}
-  const ymd=d.replace(/-/g,"");const a=[toAscii(c.tanto),toAscii(c.name)].filter(Boolean).join("_");return `weekly_${ymd}${a?"_"+a:""}.pdf`;}
+// PDFの名前：名前_週報_2026.12.23（工事部は物件ごとに出すので、うしろに物件名を付けて区別する）
+function pdfBaseName(c){const d=(c.date||todayISO()).replace(/-/g,".");const clean=s=>(s||"").replace(/[\\\/:*?"<>|\s]/g,"");
+  if(c.mode==="plan")return `${clean(c.tsName)||"名前なし"}_週報_${d}`;
+  return `${clean(c.tanto)||"名前なし"}_週報_${d}_${clean(c.name)||"物件名なし"}`;}
 const fmtD=iso=>{if(!iso)return"";const p=iso.split("-");return p.length===3?`${+p[1]}/${+p[2]}`:iso;};
 function parseISO(s){if(!s)return new Date();const p=s.split("-");return new Date(+p[0],(+p[1]||1)-1,(+p[2]||1));}
 function dayMD(weekISO,offset,i){const mon=parseISO(weekISO);const d=new Date(mon);d.setDate(mon.getDate()-1+offset+i);return `${d.getMonth()+1}/${d.getDate()}`;}
@@ -1855,7 +1852,7 @@ function sharePDF(){
       if(btn){btn.disabled=false;btn.textContent=o;}
       alert("PDFを作成できませんでした。お手数ですが、画面を開き直してもう一度お試しください。");
     });
-  }else{savePDFdesktop();}        // パソコン：日本語ファイル名で保存（対応ブラウザは保存ダイアログ、非対応は英字名でダウンロード）
+  }else{savePDFdesktop();}        // パソコン：日本語ファイル名で保存（対応ブラウザは保存ダイアログ、非対応はそのままダウンロード）
 }
 // スマホ：新しいタブを開かず、同じタブでPDFを表示する（裏回りによる生成停止を避ける）。PDF画面の共有ボタンからLINE WORKSへ送れる。
 function openPdfBlob(blob){
@@ -1917,10 +1914,10 @@ async function buildReportPDFBlob(maxDim){
   finally{stage.innerHTML="";stage.className="";window.__pdfBuilding=false;}
 }
 // パソコン：ヘッダー/フッターの付かないきれいなPDFを直接ダウンロード
-// パソコン：日本語ファイル名で保存する。対応ブラウザ(Chrome/Edge)は保存ダイアログに「週報_日付_名前.pdf」を提案。
-// 非対応(Safari/Firefox)はダウンロード属性だが日本語が落ちるため英字名でフォールバック。
+// パソコン：日本語ファイル名で保存する。対応ブラウザ(Chrome/Edge)は保存ダイアログに「名前_週報_日付.pdf」を提案。
+// 保存ダイアログが使えないとき（Safari/Firefox、kintoneの中など）は、同じ名前でそのままダウンロードする。
 async function savePDFdesktop(){
-  const jaName=`${pdfBaseName(cur)}.pdf`;   // 週報_日付_記入者名.pdf
+  const jaName=`${pdfBaseName(cur)}.pdf`;   // 記入者名_週報_日付.pdf
   let handle=null,useFS=!!window.showSaveFilePicker;
   if(useFS){
     try{handle=await window.showSaveFilePicker({suggestedName:jaName,types:[{description:"PDF",accept:{"application/pdf":[".pdf"]}}]});}
@@ -1937,10 +1934,9 @@ async function savePDFdesktop(){
       alert(`PDFを保存しました（ファイル名：${jaName}）。LINE WORKSのトークに、このPDFを添付して送ってください。`);return;}
     catch(e){}
   }
-  // フォールバック：日本語ファイル名を保持できないブラウザ向けに英字名でダウンロード
-  const asc=pdfDownloadName(cur);
-  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=asc;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),8000);
-  alert(`PDFを保存しました（ファイル名：${asc}）。※このブラウザは日本語ファイル名に対応していないため英字になります。LINE WORKSのトークに添付して送ってください。`);
+  // 保存ダイアログなし：同じ日本語名でダウンロード
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=jaName;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),8000);
+  alert(`PDFを保存しました（ファイル名：${jaName}）。LINE WORKSのトークに、このPDFを添付して送ってください。`);
 }
 function generatePDF(){savePDFdesktop();}   // 互換
 function makePDF(){sharePDF();}
