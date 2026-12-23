@@ -11,12 +11,12 @@
   .k-dlg{position:fixed;inset:0;background:rgba(16,35,63,.5);z-index:100;display:flex;align-items:center;justify-content:center;padding:20px}
   .k-dlg>div{background:#fff;border-radius:12px;padding:20px;max-width:420px;width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
   .k-dlg button{font:inherit;font-weight:700;min-height:44px;border-radius:8px;border:1px solid var(--navy);background:#fff;color:var(--navy);width:100%;margin-top:10px}.k-dlg button.go{background:var(--navy);color:#fff}
-  #kErr{background:#B42318;color:#fff;padding:10px 14px;font-size:14px;font-weight:700}
+  #kErr{background:#A3261B;color:#fff;padding:10px 14px;font-size:14px;font-weight:700}
   :root{
-    --navy:#14284B; --header:#10233F; --bg:#F7F8FB; --panel:#FFF;
-    --ink:#2E2E2E; --muted:#6D7684; --line:#E1E5EC;
-    --orange:#F59E0B; --orange-d:#D98705; --green:#10B981; --red:#EF4444; --link:#2563EB;
-    --green-bg:#E7F7F1; --amber-bg:#FDF3DE;
+    --navy:#1F3864; --navy2:#16294A; --header:#16294A; --bg:#F4F6F8; --panel:#FFF; --soft:#EAF1FB;
+    --ink:#22303E; --muted:#5A6773; --line:#D8DEE4;
+    --orange:#9A4300; --orange-d:#7A3500; --green:#2E6B4F; --red:#A3261B; --link:#2E6DB4;
+    --green-bg:#F0F7F3; --amber-bg:#FFF4E8;
     --font:"Meiryo","メイリオ","Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;
     --mono:"SFMono-Regular",Consolas,monospace;
   }
@@ -47,7 +47,7 @@
   .gh{font-size:15px;font-weight:700;color:var(--navy);padding:4px 0 6px;border-bottom:1px solid var(--line);margin-bottom:10px}
   label{display:block;font-size:15px;font-weight:700;color:var(--navy);margin:0 0 6px}
   input,textarea,select{width:100%;font-family:var(--font);font-size:16px;border:1px solid #CBD2DC;border-radius:6px;padding:11px 12px;min-height:48px;background:#fff;color:var(--ink)}
-  input[type=date]{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2314284B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='4' width='18' height='18' rx='2'/><line x1='16' y1='2' x2='16' y2='6'/><line x1='8' y1='2' x2='8' y2='6'/><line x1='3' y1='10' x2='21' y2='10'/></svg>");background-repeat:no-repeat;background-position:right 8px center;background-size:16px 16px;padding-right:30px}
+  input[type=date]{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231F3864' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='4' width='18' height='18' rx='2'/><line x1='16' y1='2' x2='16' y2='6'/><line x1='8' y1='2' x2='8' y2='6'/><line x1='3' y1='10' x2='21' y2='10'/></svg>");background-repeat:no-repeat;background-position:right 8px center;background-size:16px 16px;padding-right:30px}
   input:focus,textarea:focus,select:focus{outline:none;border-color:var(--navy);box-shadow:0 0 0 2px rgba(20,40,75,.15)}
   textarea{resize:none;overflow:hidden;line-height:1.6}
   .row{display:flex;gap:12px}.row>*{flex:1;min-width:0}
@@ -263,9 +263,36 @@
   .sheet-photos figcaption{font-size:12px;color:var(--muted);margin-top:4px}
 
   .fab{position:fixed;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;padding:10px 14px 18px;background:transparent;z-index:15}
+  /* 配色：発注請求・案件管理とそろえる（紺＋うすい灰色。押す所は紺、注意は茶、済は緑） */
+  .bar{background:linear-gradient(135deg,var(--navy2),var(--navy));box-shadow:none}
+  .bar .corp{color:#C9D3E0}
+  .stepbar i{background:var(--navy)}
+  .card,.grp,.k-card,.hero,.pcard,.empty2{border:1px solid var(--line);border-radius:12px;box-shadow:none}
+  .btn{background:var(--navy);border-radius:11px}.btn:active{background:var(--navy2)}
+  .btn.nav{background:#fff;color:var(--navy);border:1px solid #C9D3E0}.btn.nav:active{background:var(--soft)}
+  .btn.danger{background:#fff}
+  input,textarea,select{border-color:#C9D3E0;border-radius:9px}
+  .pick button{border:1px solid #C9D3E0;border-radius:9px}
+  .pick button.on{background:var(--navy);border-color:var(--navy)}
+  .hero{border-left:1px solid var(--line)}
+  .pcard .pico,.badge.draft{background:var(--soft)}
+  .day .dl{background:var(--soft);color:var(--navy);border-radius:9px}
+  .day.sun .dl{background:#FDF0EE;color:var(--red)}
+  .day.sat .dl{background:#EAF3FB;color:#235A96}
+  .day .offbtn{border:1px solid #C9D3E0;border-radius:9px}
+  .day .offbtn.on{background:#5A6773;border-color:#5A6773}
+  .chk,.chkadd,.photos .ph,.addph{border-radius:9px}
+  .chk{border-color:#C9D3E0}
+  .datarow button.bk{color:var(--green);border-color:#A9CDBB}
+  .micbig{background:var(--amber-bg);border:1px solid #F0C99A;color:var(--orange)}
+  .micbig:active{background:#FBE6CF}
+  .phrasechips .pchip{background:var(--soft);border-color:#C9D3E0;color:var(--navy)}
+  .daycard .daybadge.sun{background:var(--red)}.daycard .daybadge.sat{background:var(--link)}
+  .daycard.off .daybadge,.daycard.off .daybadge.sun,.daycard.off .daybadge.sat{background:#8894A3}
+  .fab{background:var(--bg);border-top:1px solid var(--line);padding-bottom:14px}
   .savest{text-align:center;margin-bottom:7px;pointer-events:none}
   .savest span{display:inline-block;background:#fff;color:var(--navy);border:1px solid var(--line);border-radius:14px;padding:3px 13px;font-size:13px;font-weight:700;line-height:1.5}
-  .savest span.warn{color:#B42318;border-color:#B42318}
+  .savest span.warn{color:#A3261B;border-color:#A3261B}
   .fab .rowbtn{display:flex;gap:12px}
   .fab .rowbtn .btn.nav{flex:0 0 34%}
   .fab .rowbtn .btn.go{flex:1}
@@ -312,7 +339,7 @@
     body.wideedit #editor{display:flex;gap:20px;align-items:stretch;height:calc(100vh - 52px);overflow:hidden}
     body.wideedit #editor>.pad{flex:0 0 clamp(460px,48%,640px);min-width:0;height:100%;overflow-y:auto;padding-bottom:128px}
     body.wideedit #livePreview{display:block;flex:1 1 auto;height:100%;overflow-y:auto;
-      background:#EEF1F6;border:1px solid var(--line);border-radius:10px;padding:14px 14px 96px}
+      background:#EEF1F6;border:1px solid var(--line);border-radius:10px;padding:14px 14px 128px}
     body.wideedit #livePreview .livebox{margin:0 auto;background:#fff;box-shadow:0 2px 10px rgba(16,35,63,.12);flex:none}
     body.wideedit .chk .cdate{flex-basis:148px}   /* PCでは日付欄を広げて年月日をフル表示 */
     body.wideedit #livePreview::before{content:"プレビュー（このままPDFになります）";display:block;font-size:12px;color:var(--muted);margin-bottom:8px;font-weight:700;flex:none}
@@ -806,7 +833,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       <button onclick="loadSample()">サンプルを入れる</button>
     </div>
     <div class="hint" id="kHint" style="text-align:center;margin-top:8px">週報データはこの端末（ブラウザ）に保存されます。機種変更やデータ消去にそなえて、ときどき「バックアップ（保存）」で控えを取っておくと安心です。別の端末やデータを消したあとは「復元（読み込み）」で元に戻せます。</div>
-    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-12-23c（kintoneから開くと、どの端末でも続きが出る）</div>
+    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-12-23d（kintoneから開くと、どの端末でも続きが出る）</div>
   </div>
 
   <!-- EDITOR -->
