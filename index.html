@@ -1928,7 +1928,7 @@ async function savePDFdesktop(){
   const blob=await buildReportPDFBlob();
   if(btn){btn.disabled=false;btn.textContent=o;}
   if(!blob)return;
-  window.__lastPDF={blob};if(K)kPdf(blob);
+  window.__lastPDF={blob};if(K)kMark();
   if(handle){
     try{const w=await handle.createWritable();await w.write(blob);await w.close();
       alert(`PDFを保存しました（ファイル名：${jaName}）。LINE WORKSのトークに、このPDFを添付して送ってください。`);return;}
@@ -1983,8 +1983,8 @@ async function kLoad(){
   document.getElementById("kHint").textContent="週報は kintone に自動で保存されます。どの端末でも、kintone から開けば続きが出ます。";
   document.querySelectorAll('#home .datarow .bk,#home .datarow button').forEach(b=>b.style.display="none");
 }
-// 残すのは、物件ごとに新しい2週分（今週と、予定を引き継ぐための先週）だけ
-function kSlim(){const n={};return{ui:kUiNow(),projects:state.projects,reports:state.reports.slice().sort((a,b)=>b.week.localeCompare(a.week)).filter(x=>(n[x.projectId]=(n[x.projectId]||0)+1)<=2)};}
+// 残すのは、物件ごとに新しい2週分（今週と、予定を引き継ぐための先週）だけ。1か月たった分は、写真と1つ前の週を消す（最後の週の文字は、次の週報に引き継ぐために残す）
+function kSlim(){const n={},m=new Date();m.setDate(m.getDate()-31);const old=weekKey(m);return{ui:kUiNow(),projects:state.projects,reports:state.reports.slice().sort((a,b)=>b.week.localeCompare(a.week)).filter(x=>{const i=n[x.projectId]=(n[x.projectId]||0)+1;return i===1||(i===2&&x.week>=old);}).map(x=>x.week>=old||!(x.photos||[]).length?x:{...x,photos:[]})};}
 function kPlan(){
   const add=(s,n)=>{const d=parseISO(s);d.setDate(d.getDate()+n);return toLocalISO(d);},today=todayISO(),days={},todos=[];
   state.projects.forEach(p=>{const seen={};const rs=state.reports.filter(x=>x.projectId===p.id).sort((a,b)=>b.week.localeCompare(a.week));
@@ -2009,17 +2009,18 @@ async function kFlush(){
   kBusy=false;if(kDirty&&document.getElementById("kErr").hidden)kSave();
 }
 async function kPdfDone(blob){
-  const kept=await kPdf(blob),name=pdfBaseName(cur)+".pdf";let file=null;
+  kMark();const name=pdfBaseName(cur)+".pdf";let file=null;
   try{const f=new File([blob],name,{type:"application/pdf"});if(navigator.canShare&&navigator.canShare({files:[f]})&&navigator.share)file=f;}catch(e){}
+  const kept=!file&&await kPdf(blob);   // PDFはkintoneに残さない。この端末から直接送れないときだけ、開いて送るために1つ置く（次のPDFで上書き）
   if(!kept&&!file)return;
-  const bs=[];if(file)bs.push(["LINE WORKSなどに送る","share"]);if(kept)bs.push(["kintoneに残したPDFを開く","open"]);bs.push(["閉じる",""]);
-  const a=await kDialog(kept?"PDFができました。kintoneにも残してあります。":"PDFができました。",bs);
-  if(a==="share"){try{await navigator.share({files:[file],title:name});}catch(e){if(!(e&&e.name==="AbortError"))alert(kept?"この画面からは送れませんでした。「kintoneに残したPDFを開く」から送ってください。":"この画面からは送れませんでした。ブラウザで開いてお試しください。");}}
+  const bs=[];if(file)bs.push(["LINE WORKSなどに送る","share"]);if(kept)bs.push(["PDFを開く","open"]);bs.push(["閉じる",""]);
+  const a=await kDialog(kept?"PDFができました。「PDFを開く」から送ってください。":"PDFができました。",bs);
+  if(a==="share"){try{await navigator.share({files:[file],title:name});}catch(e){if(!(e&&e.name==="AbortError")){const ok=await kPdf(blob);if(ok&&await kDialog("この画面からは直接送れませんでした。PDFを開いて、そこから送ってください。",[["PDFを開く",true],["閉じる",false]]))kAsk("open").catch(()=>kErr("PDFを開けませんでした。"));}}}
   if(a==="open")kAsk("open").catch(()=>kErr("kintoneのPDFを開けませんでした。"));
 }
+function kMark(){const x=state.reports.find(q=>cur&&q.projectId===cur.projectId&&q.week===cur.week);if(x){x.finalized=true;cur.finalized=true;}save(true);}   // 提出済の印
 async function kPdf(blob){
-  const x=state.reports.find(q=>cur&&q.projectId===cur.projectId&&q.week===cur.week);if(x){x.finalized=true;cur.finalized=true;}save(true);
-  try{const buf=await blob.arrayBuffer();await kAsk("pdf",{name:pdfBaseName(cur)+".pdf",buf},[buf]);saveToast("kintoneにもPDFを残しました",2500);return true;}catch(e){kErr("PDFをkintoneに残せませんでした。もう一度PDFにしてください。");return false;}
+  try{const buf=await blob.arrayBuffer();await kAsk("pdf",{name:pdfBaseName(cur)+".pdf",buf},[buf]);return true;}catch(e){kErr("PDFを開く準備ができませんでした。もう一度PDFにしてください。");return false;}
 }
 async function kCheck(){   // 画面に戻ったとき、ほかの端末で書いた続きに切り替える（この画面に未保存があるときはしない）
   const free=()=>document.visibilityState==="visible"&&kReady&&!kDirty&&!kBusy&&!__saveTO&&document.getElementById("preview").style.display==="none"&&!window.__pdfBuilding;
