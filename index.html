@@ -279,6 +279,7 @@
   .day .dl{background:var(--soft);color:var(--navy);border-radius:9px}
   .day.sun .dl{background:#FDF0EE;color:var(--red)}
   .day.sat .dl{background:#EAF3FB;color:#235A96}
+  .day.today .dl{background:var(--navy);color:#fff}
   .day .offbtn{border:1px solid #C9D3E0;border-radius:9px}
   .day .offbtn.on{background:#5A6773;border-color:#5A6773}
   .chk,.chkadd,.photos .ph,.addph{border-radius:9px}
@@ -331,18 +332,76 @@
   body.wideedit .mobonly{display:none}
   body:not(.wideedit) .wideonly{display:none}
   .verstamp{font-size:11px;color:var(--muted);margin-top:8px;opacity:.8}
-  #livePreview{display:none}
+  #livePreview,#pcBoard{display:none}
+  /* ── パソコン（幅900px以上）：画面を広く使う。スマホの見た目は変えない ── */
   @media (min-width:900px){
-    body.wideedit .app{max-width:1180px;padding-bottom:0}
-    body.wideedit .fab{max-width:1180px}
+    .app{max-width:none;padding-bottom:0}
+    .bar{padding:0 24px}
+    #home.pad{padding:18px 24px 30px;max-width:1900px;margin:0 auto}
+    #fabHome{display:none!important}
+    .hero{display:none}
+    #home:not([style*="none"]){display:grid;grid-template-columns:minmax(0,1fr) clamp(280px,24%,400px);gap:18px;align-items:start}
+    #home:not([style*="none"]):has(#kToday[hidden]){grid-template-columns:minmax(0,1fr)}
+    #pcBoard{display:block;grid-column:1/-1}
+    #kToday{grid-column:2;grid-row:2;margin:0}
+    .hmain{grid-column:1;grid-row:2;min-width:0}
+    .pbh{display:flex;align-items:center;gap:14px;margin-bottom:10px}
+    .pbh h2{margin:0;font-size:18px;color:var(--navy)}
+    .pbh .btn{width:auto;min-height:42px;font-size:15px;padding:8px 22px;margin-left:auto}
+    .wk{display:grid;grid-template-columns:52px repeat(7,minmax(0,1fr));background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:10px}
+    .wk>.wl{background:var(--soft);color:var(--navy);font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.4}
+    .wd{border:0;border-left:1px solid var(--line);background:#fff;text-align:left;padding:8px 10px 10px;min-height:104px;font-size:13.5px;color:var(--ink);line-height:1.5;display:flex;flex-direction:column;align-items:stretch;gap:3px;min-width:0}
+    .wd:hover{background:#F7F9FC}
+    .wd .wh{font-weight:700;font-size:13px;color:var(--navy)}
+    .wd.sun .wh{color:var(--red)}.wd.sat .wh{color:#235A96}
+    .wd.today{background:var(--soft)}
+    .wd.today .wh::after{content:"今日";display:inline-block;margin-left:6px;background:var(--navy);color:#fff;border-radius:999px;padding:1px 8px;font-size:11px}
+    .wd .wt{overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+    .wd .wn{color:var(--muted)}
+    .wd .wt:hover{text-decoration:underline}
+    .pcard{padding:10px 14px}
+    #preview{max-width:900px;margin:0 auto}
+    #fabPreview{max-width:900px}
+    body.wideedit #fabEdit{max-width:none;padding:9px 24px;display:flex;align-items:center;gap:18px}
+    body.wideedit .savest{margin:0;flex:1;text-align:left}
+    body.wideedit #fabEdit .rowbtn{flex:0 0 auto}
+    body.wideedit #fabEdit .rowbtn .btn{flex:0 0 auto;width:auto;min-width:130px;min-height:42px;font-size:15px;padding:8px 24px}
+    body.wideedit #fabEdit .rowbtn .btn.go{min-width:210px}
     /* 左：入力（ここだけスクロール）／右：PDFプレビュー（固定）。ページ自体はスクロールさせず、各ペインが独立してスクロール */
-    body.wideedit #editor{display:flex;gap:20px;align-items:stretch;height:calc(100vh - 52px);overflow:hidden}
-    body.wideedit #editor>.pad{flex:0 0 clamp(460px,48%,640px);min-width:0;height:100%;overflow-y:auto;padding-bottom:128px}
-    body.wideedit #livePreview{display:block;flex:1 1 auto;height:100%;overflow-y:auto;
-      background:#EEF1F6;border:1px solid var(--line);border-radius:10px;padding:14px 14px 128px}
+    body.wideedit #editor{display:flex;gap:18px;align-items:stretch;height:calc(100vh - 52px);overflow:hidden;padding:0 24px 0 10px}
+    body.wideedit #editor>.pad{flex:1 1 0;min-width:0;height:100%;overflow-y:auto;padding-bottom:84px}
+    body.wideedit #livePreview{display:block;flex:0 0 clamp(380px,40%,850px);height:100%;overflow-y:auto;
+      background:#EEF1F6;border:1px solid var(--line);border-width:0 1px;padding:12px 14px 84px}
     body.wideedit #livePreview .livebox{margin:0 auto;background:#fff;box-shadow:0 2px 10px rgba(16,35,63,.12);flex:none}
     body.wideedit .chk .cdate{flex-basis:148px}   /* PCでは日付欄を広げて年月日をフル表示 */
     body.wideedit #livePreview::before{content:"プレビュー（このままPDFになります）";display:block;font-size:12px;color:var(--muted);margin-bottom:8px;font-weight:700;flex:none}
+    /* 入力欄はつめて、一度に多く見えるようにする */
+    body.wideedit .micgrp,body.wideedit .micbig,body.wideedit .micbig~.hint{display:none}
+    body.wideedit #editor input:not([type=checkbox]),body.wideedit #editor textarea{font-size:15px;min-height:42px;padding:8px 11px}
+    body.wideedit #editor textarea.pnoteinp{font-size:13px}
+    body.wideedit .day{gap:8px;margin-bottom:7px}
+    body.wideedit .day .dl{flex-basis:58px;padding:3px 0}
+    body.wideedit .day .offbtn{flex-basis:46px;min-height:42px}
+    body.wideedit .pick button{min-height:42px;flex:0 0 150px}
+    body.wideedit .chkadd{min-height:40px}
+    body.wideedit .photos{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+    body.wideedit .chkgrid{grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
+    body.wideedit .chkgrid:has(.payrow){grid-template-columns:1fr}
+    body.dropping #s_photo .grp{outline:3px dashed var(--navy);outline-offset:-3px;background:var(--soft)}
+  }
+  /* 横に余裕があるパソコン：今週と来週を横に並べる */
+  @media (min-width:1300px){
+    body.wideedit #editor>.pad{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-content:start;align-items:start}
+    body.wideedit .stepsec{display:contents}
+    body.wideedit .stepsec .grp{margin:0;height:100%}
+    body.wideedit #typeBox,body.wideedit #typeBoxP,body.wideedit .grp.basic,body.wideedit #s_checkG .grp,body.wideedit #s_photo .grp{grid-column:1/-1}
+    body.wideedit .grp.basic{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 14px;align-items:end}
+    body.wideedit .grp.basic>.gh{grid-column:1/-1}
+    body.wideedit #s_nextG .grp{order:1}
+    body.wideedit #s_thisG .grp:nth-child(n+2){order:2}
+    body.wideedit #s_contactG .grp{order:3}
+    body.wideedit #s_checkG .grp{order:4}
+    body.wideedit #s_photo .grp{order:5}
   }
   .pbcap{text-align:center;font-size:12px;font-weight:700;color:var(--muted);margin:0 auto 10px;flex:none}
   .pgwrap{margin:0 auto 18px;flex:none;text-align:center}
@@ -821,10 +880,12 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   <!-- HOME -->
   <div id="home" class="pad">
     <div class="k-card" id="kToday" hidden></div>
+    <div id="pcBoard"></div>
     <div class="hero">
       <div class="hero-t">今週の週報をつくる</div>
       <div class="hero-s">物件をえらんで、写真とチェックだけ。先週の予定は自動で引き継がれます。</div>
     </div>
+    <div class="hmain">
     <div class="sec-label">物件・案件 <span class="c" id="homeCount"></span><span class="hstatus" id="homeStatus" style="display:none"></span></div>
     <div id="projList"></div>
     <div class="datarow">
@@ -833,7 +894,8 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       <button onclick="loadSample()">サンプルを入れる</button>
     </div>
     <div class="hint" id="kHint" style="text-align:center;margin-top:8px">週報データはこの端末（ブラウザ）に保存されます。機種変更やデータ消去にそなえて、ときどき「バックアップ（保存）」で控えを取っておくと安心です。別の端末やデータを消したあとは「復元（読み込み）」で元に戻せます。</div>
-    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-12-23d（kintoneから開くと、どの端末でも続きが出る）</div>
+    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-12-24a（kintoneから開くと、どの端末でも続きが出る）</div>
+    </div>
   </div>
 
   <!-- EDITOR -->
@@ -849,7 +911,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
           <div class="pick"><button id="segGenba" onclick="setMode('genba')">工事部</button>
             <button id="segPlan" onclick="setMode('plan')">営業部</button></div>
         </div>
-        <div class="grp">
+        <div class="grp basic">
           <div class="gh">物件・工期・出来高 <span class="carrytag">自動引き継ぎ</span></div>
           <div class="fld"><label>物件名</label><input id="fName" placeholder=""></div>
           <div class="fld"><label>請負金額（円）</label><input id="fContract" type="text" inputmode="numeric" placeholder="" oninput="this.value=fmtMoney(this.value);updateAutoRates()"></div>
@@ -954,7 +1016,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
           <div id="planNextDayList"></div>
           <div class="hint">これが翌週の「今週の予定」に自動で引き継がれます。</div>
         </div>
-        <div class="grp">
+        <div class="grp micgrp">
           <button type="button" class="micbig" onclick="voiceInput()">🎤 音声で入力</button>
           <div id="aiOutP"></div>
           <div class="hint">入力すると自動で保存されます。あとで「ホーム」から続きを入力できます。「🎤 音声で入力」を押して、各日の入力欄をタップ→キーボードの🎤（マイク）で話すと入ります。</div>
@@ -1124,8 +1186,27 @@ function go(s){
 function onBack(){const scr=document.getElementById("editor").style.display!=="none";
   if(scr){persist();if(step>0){step--;showStep();}else go("home");}else go("home");}
 
+/* パソコンのホーム：今週と来週の予定を1週間ずつ横に並べる。日を押すと、その日の欄を開く */
+function renderBoard(){
+  const el=document.getElementById("pcBoard");if(!el)return;const wk=weekKey(),today=todayISO();
+  const at=n=>{const d=parseISO(wk);d.setDate(d.getDate()+n);return toLocalISO(d);};
+  const day=n=>{const iso=at(n),out=[];let off=false,pid="";
+    state.projects.forEach(p=>{const rs=state.reports.filter(x=>x.projectId===p.id).sort((a,b)=>b.week.localeCompare(a.week));
+      for(const x of rs)for(const [k,o] of [["thisDays",-1],["nextDays",6]]){const i=Math.round((parseISO(iso)-parseISO(x.week))/864e5)-o;
+        if(i<0||i>6||!(x[k]||[])[i])continue;const d=x[k][i];pid=pid||p.id;if(d.off)off=true;
+        else String(d.text||"").split(/\r?\n/).map(t=>t.replace(/^[・\-•\s]+/,"").trim()).filter(Boolean).forEach(t=>out.push({t:p.mode==="genba"?p.name+"："+t:t,pid:p.id}));return;}});
+    const w=(n+8)%7,body=out.length?out.slice(0,4).map(x=>`<span class="wt" onclick="event.stopPropagation();openDay('${iso}','${x.pid}')">${esc(x.t)}</span>`).join("")+(out.length>4?`<span class="wn">ほか${out.length-4}件</span>`:""):`<span class="wn">${off?"休み":"—"}</span>`;
+    return `<button class="wd ${w===0?"sun":w===6?"sat":""} ${iso===today?"today":""}" onclick="openDay('${iso}','${(out[0]||{}).pid||pid}')"><span class="wh">${fmtDW(iso)}</span>${body}</button>`;};
+  const row=(l,s)=>`<div class="wk"><div class="wl">${l}</div>${[0,1,2,3,4,5,6].map(i=>day(s+i)).join("")}</div>`;
+  el.innerHTML=`<div class="pbh"><h2>今週と来週の予定</h2><button class="btn" onclick="newReport()">＋ 新しい週報をつくる</button></div>`+row("今週",-1)+row("来週",6);
+}
+function openDay(iso,pid){
+  const p=state.projects.find(x=>x.id===pid)||state.projects[0];if(!p){newReport();return;}
+  openProject(p.id);const n=Math.round((parseISO(iso)-parseISO(cur.week))/864e5)+1,next=n>6;
+  setTimeout(()=>{const t=document.querySelectorAll("#"+(curMode==="plan"?(next?"planNextDayList":"planThisDayList"):(next?"nextDayList":"thisDayList"))+" textarea.dt")[n%7];if(t&&!t.disabled){t.focus();t.setSelectionRange(t.value.length,t.value.length);}},60);
+}
 function renderHome(){
-  if(K)kToday();
+  if(K)kToday();renderBoard();
   document.getElementById("week").textContent=weekLabel();
   const wk=weekKey();const el=document.getElementById("projList");
   const cnt=document.getElementById("homeCount");const st=document.getElementById("homeStatus");
@@ -1524,11 +1605,11 @@ function renderDayGrid(key,containerId){
   const off=key==="nextDays"?7:0;
   cont.innerHTML=cur[key].map((x,i)=>{
     const cls=i===0?"sun":i===6?"sat":"";
-    const md=dayMD(cur.week,off,i);
-    return `<div class="day ${cls} ${x.off?"isoff":""}">
+    const md=dayMD(cur.week,off,i),now=new Date(),td=md===`${now.getMonth()+1}/${now.getDate()}`;
+    return `<div class="day ${cls} ${td?"today":""} ${x.off?"isoff":""}">
       <span class="dl"><span class="dd">${md}</span><span class="dw">${x.d}</span></span>
       <textarea class="dt" rows="1" placeholder="${x.off?(curMode==="plan"?"休み":"休工日"):"予定"}" ${x.off?"disabled":""} oninput="cur.${key}[${i}].text=this.value;ag(this);scheduleSave()">${esc(x.text)}</textarea>
-      <button class="offbtn ${x.off?"on":""}" onclick="toggleOff('${key}','${containerId}',${i})">休</button>
+      <button class="offbtn ${x.off?"on":""}" ${isWide()?'tabindex="-1"':""} onclick="toggleOff('${key}','${containerId}',${i})">休</button>
     </div>`;}).join("");
   cont.querySelectorAll("textarea").forEach(ag);
 }
@@ -1587,7 +1668,8 @@ function renderTodos(){
     <button class="cdel" onclick="delTodo(${i})" aria-label="削除">✕</button></div>`).join("")
     ||`<div class="hint">「＋追加」で追加。済んだら✓、未完は翌週に引き継がれます。</div>`;
 }
-function addTodo(){cur.todos.push({text:"",done:false});renderTodos();}
+const focusLast=q=>{const a=document.querySelectorAll(q);if(a.length)a[a.length-1].focus();};
+function addTodo(){cur.todos.push({text:"",done:false});renderTodos();focusLast("#todoList .cname");}
 function delTodo(i){cur.todos.splice(i,1);renderTodos();}
 
 /* TAIYOSHEET部 今週/来週の予定リスト */
@@ -1616,14 +1698,14 @@ function renderProps(){
     <button class="cdel" onclick="delProp(${i})" aria-label="削除">✕</button></div>`).join("")
     ||`<div class="hint">「＋追加」で追加。リストは翌週に引き継がれます。</div>`;
 }
-function addProp(){cur.props.push({name:"",status:""});renderProps();}
+function addProp(){cur.props.push({name:"",status:""});renderProps();focusLast("#propList .pname");}
 function delProp(i){cur.props.splice(i,1);renderProps();}
 
 function renderPhotos(){
   document.getElementById("photoGrid").innerHTML=(cur.photos||[]).map((p,i)=>`<div class="ph">
     <div class="imgwrap"><img src="${p.data}" alt=""><button class="rm" onclick="delPhoto(${i})" aria-label="削除">✕</button></div>
     <input class="cap" value="${esc(p.cap)}" placeholder="内容（例：南面 施工後）" oninput="cur.photos[${i}].cap=this.value"></div>`).join("")
-    +`<button class="addph" onclick="document.getElementById('photoInput').click()"><span class="ic">＋</span>写真をとる／えらぶ</button>`;
+    +`<button class="addph" onclick="document.getElementById('photoInput').click()"><span class="ic">＋</span>${isWide()?"写真をえらぶ<br><small>ドラッグ・貼り付けもできます</small>":"写真をとる／えらぶ"}</button>`;
   scheduleLive();
 }
 function onPhotos(ev){[...ev.target.files].forEach(f=>compress(f,d=>{cur.photos.push({data:d,cap:""});renderPhotos();scheduleSave();}));ev.target.value="";}
@@ -1632,6 +1714,24 @@ function compress(file,cb){const r=new FileReader();r.onload=()=>{const img=new 
   const cv=document.createElement("canvas");cv.width=w;cv.height=h;cv.getContext("2d").drawImage(img,0,0,w,h);
   cb(cv.toDataURL("image/jpeg",0.65));};img.src=r.result;};r.readAsDataURL(file);}
 function delPhoto(i){cur.photos.splice(i,1);renderPhotos();}
+
+/* パソコン：Enterで次の行、写真のドラッグ・貼り付け */
+document.addEventListener("keydown",e=>{
+  if(e.key!=="Enter"||e.isComposing||e.keyCode===229||!cur)return;const t=e.target;   // 日本語の変換を確定するEnterでは動かさない
+  if(t.closest("#todoList")&&t.classList.contains("cname")){e.preventDefault();const a=[...document.querySelectorAll("#todoList .cname")],i=a.indexOf(t);if(a[i+1])a[i+1].focus();else if(t.value.trim())addTodo();}
+  else if(t.classList.contains("pname")){e.preventDefault();t.closest(".pcol").querySelector(".pstatus").focus();}
+  else if(t.classList.contains("pstatus")){e.preventDefault();const a=[...document.querySelectorAll("#propList .pname")],i=[...document.querySelectorAll("#propList .pstatus")].indexOf(t);if(a[i+1])a[i+1].focus();else if(a[i].value.trim())addProp();}
+  else if(t.id==="mText"){e.preventDefault();addMile();document.getElementById("mText").focus();scheduleSave();}
+});
+const editing=()=>cur&&document.getElementById("editor").style.display!=="none";
+const pics=dt=>[...((dt&&dt.files)||[])].filter(f=>/^image\//.test(f.type));
+const hasFiles=e=>!!e.dataTransfer&&[...e.dataTransfer.types].includes("Files");
+document.addEventListener("dragover",e=>{if(!hasFiles(e))return;e.preventDefault();if(editing())document.body.classList.add("dropping");});
+document.addEventListener("dragleave",e=>{if(!e.relatedTarget)document.body.classList.remove("dropping");});
+document.addEventListener("drop",e=>{if(!hasFiles(e))return;e.preventDefault();document.body.classList.remove("dropping");if(!editing())return;
+  const f=pics(e.dataTransfer);if(f.length){onPhotos({target:{files:f}});saveToast("写真を"+f.length+"枚入れました");}else saveToast("写真（画像）だけ入れられます");});
+document.addEventListener("paste",e=>{if(!editing())return;const f=pics(e.clipboardData);if(!f.length||(e.clipboardData.getData("text/plain")||"").trim())return;
+  e.preventDefault();onPhotos({target:{files:f}});saveToast("写真を"+f.length+"枚入れました");});
 
 /* 音声 */
 let micBtnEl=null;
