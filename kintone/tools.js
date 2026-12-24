@@ -1,7 +1,9 @@
 /* kintone「週報（連携）」アプリの道具：下書きを作る → 確かめる → 公開する
    kintone にログインした画面で読み込む。ほかのアプリは変えない。
-   __syuho.draft(program, site)  下書きを作る（公開はしない。途中で止まっても、もう一度呼べば続きから）
-   __syuho.check(program, site)  下書きの中身が予定どおりか見る（読むだけ）
+   program ＝ kintone/dist/syuho_kintone.js の中身
+   __syuho.draft(program)        アプリの下書きを新しく作る（公開はしない。途中で止まっても、もう一度呼べば続きから）
+   __syuho.update(program, app)  今あるアプリの JavaScript だけを下書きで入れ替える（公開はしない）
+   __syuho.check(program)        下書きの中身が予定どおりか見る（読むだけ）
    __syuho.publish()             公開する（人の確認のあとだけ） */
 window.__syuho = (() => {
   const NAME = "週報（連携）", KEY = "taiyo-syuho-draft-app";
@@ -14,15 +16,15 @@ window.__syuho = (() => {
     user: field("USER_SELECT", "user", "担当者"), day: field("DATE", "day", "日付"), title: field("SINGLE_LINE_TEXT", "title", "内容"),
     data: field("FILE", "data", "週報データ"), pdf: field("FILE", "pdf", "提出したPDF"), ukey: field("SINGLE_LINE_TEXT", "ukey", "キー", { unique: true }) };
   const right = (type, code, ok) => ({ entity: { type, code }, viewable: ok, editable: ok, deletable: ok, includeSubs: false });
-  const program = (p, site) => { const q = p.replace(/var SITE = "[^"]*";/, 'var SITE = "' + site + '";'); if (!/^https:\/\/[a-z0-9.-]+\/([a-z0-9-]+\/)*$/.test(site) || q.indexOf('"' + site + '"') < 0) throw new Error("置き場所のアドレスが正しくありません: " + site); return q; };
+  const program = p => { if (!p.includes("var SYUHO_HTML = ") || p.includes('"__SYUHO_HTML__"') || !p.includes("ver. 20")) throw new Error("kintone/dist/syuho_kintone.js の中身を渡してください"); return p; };
   const upload = async text => {
     const f = new FormData(); f.append("__REQUEST_TOKEN__", kintone.getRequestToken()); f.append("file", new Blob([text], { type: "text/javascript" }), "syuho_kintone.js");
     const r = await fetch(kintone.api.url("/k/v1/file", true), { method: "POST", headers: { "X-Requested-With": "XMLHttpRequest" }, body: f });
     if (!r.ok) throw new Error("ファイルを上げられませんでした " + r.status); return (await r.json()).fileKey; };
-  async function draft(p, site) {
+  async function draft(p) {
     let app = saved(), step = "確認";
     try {
-      const src = program(p, site);
+      const src = program(p);
       const had = (await api("apps", "GET", { name: NAME })).apps.filter(a => a.name === NAME);
       if (had.length) return { ok: false, step, app: had[0].appId, message: "同じ名前の公開ずみアプリがあります。止めました。" };
       if (app) try { await api("preview/app/settings", "GET", { app }); } catch (e) { app = ""; }
@@ -42,7 +44,15 @@ window.__syuho = (() => {
       return { ok: true, app, settings: location.origin + "/k/admin/app/flow?app=" + app };
     } catch (e) { return Object.assign({ ok: false, step, app }, msg(e)); }
   }
-  async function check(p, site) {
+  async function update(p, app) {
+    try { const src = program(p), js = async () => ({ js: [{ type: "FILE", file: { fileKey: await upload(src) } }], css: [] });
+      const c = await api("preview/app/customize", "GET", { app });
+      if (c.desktop.js.length !== 1 || c.mobile.js.length !== 1 || c.desktop.js[0].file.name !== "syuho_kintone.js" || c.desktop.css.length || c.mobile.css.length) return { ok: false, app, message: "ほかの JavaScript・CSS が入っています。止めました。" };
+      await api("preview/app/customize", "PUT", { app, scope: c.scope, desktop: await js(), mobile: await js() });
+      try { localStorage.setItem(KEY, app); } catch (e) {} return { ok: true, app };
+    } catch (e) { return Object.assign({ ok: false, app }, msg(e)); }
+  }
+  async function check(p) {
     const app = saved(), out = [], t = (n, ok, x) => out.push((ok ? "OK " : "NG ") + n + (ok || x === undefined ? "" : " → " + JSON.stringify(x)));
     if (!app) return ["NG 下書きがありません"];
     const f = (await api("preview/app/form/fields", "GET", { app })).properties; Object.keys(FIELDS).forEach(k => t("項目 " + FIELDS[k].label, f[k] && f[k].type === FIELDS[k].type, f[k])); t("キーの重複禁止", f.ukey && String(f.ukey.unique) === "true");
@@ -50,7 +60,7 @@ window.__syuho = (() => {
     const v = (await api("preview/app/views", "GET", { app })).views; t("一覧 週報（PCとスマホ）", v.週報 && v.週報.type === "CUSTOM" && v.週報.device === "ANY" && v.週報.html.includes("taiyo-syuho"), v.週報);
     const r = await api("preview/app/notifications/reminder", "GET", { app }), n = (r.notifications || [])[0]; t("朝7:30の通知（本人あて）", n && n.timing.time === "07:30" && n.timing.code === "day" && n.targets[0].entity.code === "user" && r.timezone === "Asia/Tokyo", r);
     const a = (await api("preview/record/acl", "GET", { app })).rights[0]; t("自分の分だけ見える", a && a.entities.length === 2 && a.entities[0].entity.code === "user" && a.entities[0].viewable && !a.entities[1].viewable, a);
-    const c = await api("preview/app/customize", "GET", { app }), want = program(p, site);
+    const c = await api("preview/app/customize", "GET", { app }), want = program(p);
     for (const k of ["desktop", "mobile"]) { const j = c[k].js[0], q = j && await fetch(kintone.api.url("/k/v1/file", true) + "?fileKey=" + encodeURIComponent(j.file.fileKey), { headers: { "X-Requested-With": "XMLHttpRequest" } }); t("JavaScript " + (k === "mobile" ? "スマホ" : "PC"), q && q.ok && await q.text() === want); }
     return out;
   }
@@ -61,5 +71,5 @@ window.__syuho = (() => {
       return { ok: false, status: "PROCESSING", app };
     } catch (e) { return Object.assign({ ok: false, app }, msg(e)); }
   }
-  return { draft, check, publish };
+  return { draft, update, check, publish };
 })();

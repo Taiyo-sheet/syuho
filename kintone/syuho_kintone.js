@@ -2,11 +2,13 @@
    ・一覧「週報」に、週報アプリの画面を出す
    ・開いた人の週報を kintone から渡し、直した内容・PDF・日ごとの予定を kintone に残す
    ・朝の通知は、kintone のリマインダー（種別＝予定）が送る
-   鍵やパスワードは使わない。開いた人の kintone のログインで動く */
+   ・週報アプリの本体（index.html）もこのファイルの中に入っている。外のサーバー（Render など）は通らない
+   鍵やパスワードは使わない。開いた人の kintone のログインで動く
+   ※ kintone/syuho_kintone.js はひな形。kintone に入れるのは、python3 kintone/build.py で作る kintone/dist/syuho_kintone.js */
 (function () {
   "use strict";
-  var SITE = "https://taiyo-syuho.onrender.com/";   // ← 週報アプリの置き場所（Render のアドレス）。変わったらここだけ直す
-  var ORIGIN = new URL(SITE).origin, PAGE = SITE + "?kintone=1", VIEW = "週報";
+  var SYUHO_HTML = "__SYUHO_HTML__";   // 週報アプリの本体（build.py が index.html を入れる）
+  var ORIGIN = location.origin, VIEW = "週報";
   var frame = null, appId = null, me = null, rec = null, mobile = false, chain = Promise.resolve();
   var url = function (p) { return kintone.api.url("/k/v1/" + p, true); };
   var api = function (p, m, b) { return kintone.api(url(p), m, b); };
@@ -64,7 +66,7 @@
     frame = document.createElement("iframe"); frame.title = "週報"; frame.allow = "web-share; clipboard-write";
     frame.style.cssText = "display:block;width:100%;border:0;background:#F7F8FB";
     var fit = function () { frame.style.height = Math.max(520, window.innerHeight - Math.max(0, box.getBoundingClientRect().top + window.scrollY) - 8) + "px"; };
-    box.appendChild(frame); fit(); window.addEventListener("resize", fit); frame.src = PAGE;
+    box.appendChild(frame); fit(); window.addEventListener("resize", fit); frame.srcdoc = SYUHO_HTML;
     return event;
   });
 })();

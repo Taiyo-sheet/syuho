@@ -833,7 +833,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       <button onclick="loadSample()">サンプルを入れる</button>
     </div>
     <div class="hint" id="kHint" style="text-align:center;margin-top:8px">週報データはこの端末（ブラウザ）に保存されます。機種変更やデータ消去にそなえて、ときどき「バックアップ（保存）」で控えを取っておくと安心です。別の端末やデータを消したあとは「復元（読み込み）」で元に戻せます。</div>
-    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-12-23d（kintoneから開くと、どの端末でも続きが出る）</div>
+    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-12-24a（kintoneから開くと、どの端末でも続きが出る）</div>
   </div>
 
   <!-- EDITOR -->
@@ -1981,7 +1981,7 @@ async function save(now){
 }
 /* ── kintone の中で開いたとき（?kintone=1）：保存先を kintone にする。どの端末でも自分の週報の続きが開く ── */
 const KORIGIN="https://taiyo1.cybozu.com";
-const K=window.parent!==window&&new URLSearchParams(location.search).has("kintone");
+const K=window.parent!==window&&(window.__SYUHO_KINTONE===true||new URLSearchParams(location.search).has("kintone"));   // kintone のJavaScriptに入れた本体は、前者で見分ける
 const KONLY=/\.onrender\.com$/.test(location.hostname)&&!K;   // Render のアドレスは、kintone から開いたときだけ使える
 let kReady=false,kDirty=false,kBusy=false,kTimer=null,kSeq=0;const kWait={};
 function kAsk(op,o,tr){return new Promise((ok,no)=>{const id=++kSeq;const t=setTimeout(()=>{delete kWait[id];no({msg:"timeout"});},45000);kWait[id]=[ok,no,t];window.parent.postMessage({app:"taiyo-syuho",id,op,...(o||{})},KORIGIN,tr||[]);});}
