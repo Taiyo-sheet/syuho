@@ -894,7 +894,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       <button onclick="loadSample()">サンプルを入れる</button>
     </div>
     <div class="hint" id="kHint" style="text-align:center;margin-top:8px">週報データはこの端末（ブラウザ）に保存されます。機種変更やデータ消去にそなえて、ときどき「バックアップ（保存）」で控えを取っておくと安心です。別の端末やデータを消したあとは「復元（読み込み）」で元に戻せます。</div>
-    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-12-24a（kintoneから開くと、どの端末でも続きが出る）</div>
+    <div style="text-align:center;color:var(--muted);font-size:11px;margin-top:14px">ver. 2026-12-25a（kintoneから開くと、どの端末でも続きが出る）</div>
     </div>
   </div>
 
@@ -1009,7 +1009,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
           <div class="gh">今週の予定（日別）<span class="carrytag" id="tsReflectTag" style="display:none">先週の「来週の予定」を反映</span></div>
           <div id="planThisDayList"></div>
           <div class="phrasechips" id="phraseChipsP"></div>
-          <div class="hint">日付ごとに予定を入れてください。先週の「来週の予定」が自動で引き継がれます。休みの日は「休」ボタンで。</div>
+          <div class="hint">日付ごとに予定を入れてください。先週の「来週の予定」が自動で引き継がれます。休みの日は「休」ボタンで（kintoneから開いているときは、勤怠にも休みとして入ります）。</div>
         </div>
         <div class="grp">
           <div class="gh">来週の予定（日別）</div>
@@ -1613,7 +1613,7 @@ function renderDayGrid(key,containerId){
     </div>`;}).join("");
   cont.querySelectorAll("textarea").forEach(ag);
 }
-function toggleOff(key,containerId,i){cur[key][i].off=!cur[key][i].off;renderDayGrid(key,containerId);}
+function toggleOff(key,containerId,i){cur[key][i].off=!cur[key][i].off;renderDayGrid(key,containerId);scheduleSave();scheduleLive();}   // 押すとボタンが作り直され、画面全体の自動保存が気づけないので、ここで保存する
 
 function renderChecks(){
   document.getElementById("checkList").innerHTML=cur.checks.map((ph,pi)=>{
@@ -2100,7 +2100,7 @@ function kResume(ui){kUiOff=true;try{
     else{cur=null;go("home");}
   }finally{kUiOff=false;}}
 // 編集画面で触ったら自動で保存する。物件名・下書きの名前は、打っている途中の名前で別の週報ができないよう、欄を離れたときに保存する
-["input","change","click"].forEach(ev=>document.addEventListener(ev,e=>{const t=e.target;if(!cur||!t.closest||!t.closest("#editor"))return;
+["input","change","click"].forEach(ev=>document.addEventListener(ev,e=>{const t=e.target;if(!cur||!t.closest||!e.composedPath().some(n=>n.id==="editor"))return;   // 削除や「休」は、押すと元のボタンが画面から消えるので、押した時点の場所で見る
   if(ev==="input"&&(t.id==="fName"||t.id==="tsDraftName"))return;
   if(ev==="click"&&(!t.closest("button")||t.closest(".pick")))return;
   scheduleSave();}));
@@ -2120,20 +2120,23 @@ async function kLoad(){
 // 残すのは、物件ごとに新しい2週分（今週と、予定を引き継ぐための先週）だけ。1か月たった分は、写真と1つ前の週を消す（最後の週の文字は、次の週報に引き継ぐために残す）
 function kSlim(){const n={},m=new Date();m.setDate(m.getDate()-31);const old=weekKey(m);return{ui:kUiNow(),projects:state.projects,reports:state.reports.slice().sort((a,b)=>b.week.localeCompare(a.week)).filter(x=>{const i=n[x.projectId]=(n[x.projectId]||0)+1;return i===1||(i===2&&x.week>=old);}).map(x=>x.week>=old||!(x.photos||[]).length?x:{...x,photos:[]})};}
 function kPlan(){
-  const add=(s,n)=>{const d=parseISO(s);d.setDate(d.getDate()+n);return toLocalISO(d);},today=todayISO(),days={},todos=[];
+  const add=(s,n)=>{const d=parseISO(s);d.setDate(d.getDate()+n);return toLocalISO(d);},today=todayISO(),from=add(today,-7),days={},off={},todos=[];   // 過ぎた7日分も渡す（あとから書いた休み・出張も勤怠に入るように）
   state.projects.forEach(p=>{const seen={};const rs=state.reports.filter(x=>x.projectId===p.id).sort((a,b)=>b.week.localeCompare(a.week));
-    rs.forEach(x=>[["thisDays",-1],["nextDays",6]].forEach(([k,o])=>(x[k]||[]).forEach((d,i)=>{const day=add(x.week,o+i);if(seen[day]||day<today)return;seen[day]=1;
-      if(!d.off)String(d.text||"").split(/\r?\n/).map(t=>t.replace(/^[・\-•\s]+/,"").trim()).filter(Boolean).forEach(t=>(days[day]=days[day]||[]).push(p.mode==="genba"?p.name+"："+t:t));})));
+    rs.forEach(x=>[["thisDays",-1],["nextDays",6]].forEach(([k,o])=>(x[k]||[]).forEach((d,i)=>{const day=add(x.week,o+i);if(seen[day]||day<from)return;seen[day]=1;
+      if(d.off){if(p.mode!=="genba"&&![0,6].includes(parseISO(day).getDay()))off[day]=1;}   // 平日の「休」＝本人の休み（現場の「休」は休工日なので入れない）
+      else String(d.text||"").split(/\r?\n/).map(t=>t.replace(/^[・\-•\s]+/,"").trim()).filter(Boolean).forEach(t=>(days[day]=days[day]||[]).push(p.mode==="genba"?p.name+"："+t:t));})));
     if(rs[0])(rs[0].todos||[]).filter(t=>!t.done&&(t.text||"").trim()).forEach(t=>todos.push(t.text.trim()));});
-  return{days,todos,today};
+  for(const d in off)if(days[d])delete off[d];
+  return{days,off,todos,today,from};
 }
 function kToday(){const e=document.getElementById("kToday");e.hidden=!kReady;if(!kReady)return;const p=kPlan(),t=p.days[p.today]||[],li=a=>"<ul>"+a.map(x=>`<li>${esc(x)}</li>`).join("")+"</ul>";
   e.innerHTML=`<h2>今日やること ${fmtDW(p.today)}</h2>`+(t.length?li(t):'<div class="hint" style="margin:0">今日の予定は書かれていません。</div>')+(p.todos.length?`<h2 style="margin-top:12px">やることリスト（残り${p.todos.length}件）</h2>`+li(p.todos.slice(0,6)):"");}
 function kSave(now){if(!kReady)return;kDirty=true;clearTimeout(kTimer);kTimer=setTimeout(kFlush,now?0:2500);}
 async function kFlush(){
   if(kBusy||!kDirty)return;kBusy=true;kDirty=false;
-  const p=kPlan(),days={};for(const d in p.days)days[d]=p.days[d].join("／")+(p.todos.length?`（ほか やること${p.todos.length}件）`:"");
-  try{const json=JSON.stringify(kSlim());if(json!==kLast){await kAsk("save",{json,days,today:p.today});kLast=json;}kErr("");}
+  const p=kPlan(),days={};for(const d in p.days)days[d]=p.days[d].join("／")+(p.todos.length&&d>=p.today?`（ほか やること${p.todos.length}件）`:"");
+  for(const d in p.off)days[d]="休み";   // 勤怠アプリが読んで休みにする。この文字だけの日は、朝のお知らせを送らない（kintone のリマインダーの条件）
+  try{const json=JSON.stringify(kSlim());if(json!==kLast){await kAsk("save",{json,days,today:p.from});kLast=json;}kErr("");}
   catch(e){kDirty=true;
     if(e&&e.conflict){kBusy=false;
       if(await kDialog("ほかの端末で、この週報が直されています。どちらを残しますか？",[["ほかの端末の内容を読み込む",true],["この画面の内容で上書きする",false]])){try{const r=await kAsk("init");kUse(r.state);kDirty=false;kResume(kUi0);kErr("");}catch(x){kErr("読み込めませんでした。画面を開き直してください。");}}
@@ -2203,7 +2206,7 @@ function loadSample(){
 
 document.addEventListener("input",e=>{if(e.target&&e.target.tagName==="TEXTAREA")ag(e.target);});
 // PCのライブプレビュー更新（入力・選択・ボタン操作すべてを拾う。処理はデバウンス）
-["input","change","click"].forEach(ev=>document.addEventListener(ev,e=>{if(e.target&&e.target.closest&&e.target.closest("#editor"))scheduleLive();}));
+["input","change","click"].forEach(ev=>document.addEventListener(ev,e=>{if(e.composedPath().some(n=>n.id==="editor"))scheduleLive();}));
 function normalizeState(){
   // 旧「TAIYOSHEET 週報」を新しい既定名「営業部 週報」へ付け替え（既存の下書き・保存データをそのまま引き継ぐ）
   (state.projects||[]).forEach(p=>{if(p.name==="TAIYOSHEET 週報")p.name="営業部 週報";});
